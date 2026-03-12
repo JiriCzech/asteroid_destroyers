@@ -1,0 +1,52 @@
+Projdi si hru ať se s ní senzámíš a pak upravt taty ten dokument ať je logicky posládaný a vše dává smysl
+
+neměň přímo to co jsem vymslel ale vyjádři se pod to k tomu a navthni jak řešiř případně zlepšení toho nápadu 
+
+Je to super ještě prosím urpavit ceník toho vylepšovaní  chtěl bych to tak že prnví vylepšní stojí 1 jakmile ho koupíš zdaží se primárně to vylepšení co sis koupil ale o trošku i všechna ostantí. chápeš to? takže bude vznikat taková různá cena pro různé vylepšní dobře to vybalancuj. Dále přidej nějaký vizuální zobrazení v tom vylepšní kde dosáhneš nějakého milníku co přidá něco naví. To může stát třeba fialovové krystaly. Počítal bych krystaly zvlášt podle barvy. To nejvyšší vylepšní pak může stát žluty. Dobře ty cení a 
+proges cen vybalancuj. Uprav to také v multipalywru 
+
+cena přidaní života musí být vyšší hned
+
+Efekt šítu dělá to že zmizů hudku jinak nic
+
+
+pokud něco zničím mimo obrazku tak by to nemělo udělat ten zvuk a zatřepání je to matoucí
+
+Ostaň nápis poslenní život nahoře v hudku ale zachovej blikání života pokud je tvůj poslení
+
+na začtku hry jak přiletíš nedávej lodím tu nesmertelnost
+
+V muliplayeru si každý hrač sbíra svoje krysastly ty si pak může utratit expy a lelvl up je stále spločný
+
+nefunguje testovací menu když v tom něco aktivuji tak to většinou restartuje hru nebo děla to co nemá
+taky to testovací menu udělej aktuální k aktuálnímu obsahu
+
+Opravit bug kdy zobrazení krystalu nejde nekdy hned vzít a lod ním proletí 
+
+Počet dronů se nepřidává ve hře mám pořád 1 i na levlu 2 opravit bug možno bych to i velpšil že 1 lelv 1 2 levl 3 a 3 levl 5 dronů
+
+
+shcopnosti mají možná až moc velký cooldown takže spíš trošku častěji spouštět a ať jsou kliedně trochu slaší ať je hra vybalancovaná
+
+opravit Erro zaskla sehra abilities.js:368 Uncaught SyntaxError: Failed to execute 'addColorStop' on 'CanvasGradient': The value provided ('rgba(80, 255, 180, NaN)') could not be parsed as a color.
+
+abilities.js:368 Uncaught SyntaxError: Failed to execute 'addColorStop' on 'CanvasGradient': The value provided ('rgba(80, 255, 180, NaN)') could not be parsed as a color.
+abilities.js:368 Uncaught SyntaxError: Failed to execute 'addColorStop' on 'CanvasGradient': The value provided ('rgba(80, 255, 180, NaN)') could not be parsed as a color.
+
+vylepši vhled a efekty komet at více působí jako ty z boxartu
+
+vylepšit vyzuál výběru nákupu pasivních vylepšní nyní je to zašedlé a ta žlutá je moc agersivní a moc nesedí do zbytku hry
+
+Raketky létají moc blízko u sebe chci aby každá letěla trošku jiným směrem. možná vylepšit počet raket nalvl 1 dvě rakety je fakn ale na lvl 2 jen 3 to je takové nudné
+
+Laserbeam je pořád mos OP zkus navrhnout jak to vylepšit. Napadlo mě z toho udělat prostě vystřel paprksu co proletí vším a zkratit cooldown nebo tak něco 
+
+Ten systém tří životů je takový zlváštní možná by bylo lepší implementovat jako zdarví lodi co se pomalu doplnuje a můžu tak mít pak pasivní vylepšní rychlejší doplnovaní zdraví co si o tom myslíš? navrhni zlepšení
+
+Celkově bych chtěl víc motivovat utracneí krystalů u vylepšnení více směry proto ta uprava ceníku kdy se zdaří primárně to co sis koupil ale ostantí položky trošku taky aby prostě nebyli pak vlastně skoro zadarmo.  Napadlo mě ještě to pak udělat víc jako talent tree můžeš tady rozpracovat návrh na ten nápad s talent tree ale zatím to v kodu nedělej 
+
+Projdi pak na záver loop celé hry jak v multi playyeru tak single a vše ještě zpotimalizuj pro super herní zážitek 
+
+návrh na zlepšní vylepšní:
+vylepšní střel posupně větší dmd rychlejší, průzaznost, double shot
+rychlost lodi pak přidá flame trail 
