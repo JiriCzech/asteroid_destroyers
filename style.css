@@ -14,5 +14,109 @@ body {
     display: block;
     width: 100vw;
     height: 100vh;
+    object-fit: contain;
+    background-color: #000;
     cursor: none;
+}
+
+/* Feedback Overlay */
+#feedback-overlay {
+    position: fixed;
+    top: 0; left: 0;
+    width: 100vw; height: 100vh;
+    background: rgba(0, 0, 0, 0.6);
+    backdrop-filter: blur(10px);
+    display: none; /* Initially hidden */
+    align-items: center;
+    justify-content: center;
+    z-index: 1000;
+    animation: fadeIn 0.3s ease-out;
+}
+
+#feedback-card {
+    background: rgba(40, 40, 60, 0.8);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.8);
+    border-radius: 12px;
+    padding: 30px;
+    width: 90%;
+    max-width: 500px;
+    color: #fff;
+    font-family: 'Courier New', monospace;
+}
+
+#feedback-card h2 {
+    margin-bottom: 10px;
+    color: #0ff;
+    text-transform: uppercase;
+    letter-spacing: 2px;
+}
+
+#feedback-card p {
+    font-size: 0.9rem;
+    line-height: 1.4;
+    margin-bottom: 20px;
+    color: #ccc;
+}
+
+#feedback-card label {
+    display: block;
+    margin-bottom: 5px;
+    font-weight: bold;
+    color: #fff;
+    font-size: 0.8rem;
+}
+
+#feedback-card input[type="text"],
+#feedback-card input[type="email"],
+#feedback-card textarea {
+    width: 100%;
+    padding: 10px;
+    margin-bottom: 15px;
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    border-radius: 4px;
+    color: #fff;
+    font-family: inherit;
+}
+
+#feedback-card textarea {
+    height: 120px;
+    resize: none;
+}
+
+.feedback-btns {
+    display: flex;
+    gap: 10px;
+    justify-content: flex-end;
+}
+
+.feedback-btns button {
+    padding: 10px 20px;
+    border: none;
+    border-radius: 4px;
+    cursor: pointer;
+    font-weight: bold;
+    font-family: inherit;
+    transition: transform 0.1s, opacity 0.2s;
+}
+
+.btn-cancel {
+    background: rgba(255, 255, 255, 0.1);
+    color: #fff;
+}
+
+.btn-submit {
+    background: #0ff;
+    color: #000;
+}
+
+.feedback-btns button:hover {
+    transform: scale(1.05);
+    opacity: 0.9;
+}
+
+@keyframes fadeIn {
+    from { opacity: 0; transform: scale(1.1); }
+    to { opacity: 1; transform: scale(1); }
 }

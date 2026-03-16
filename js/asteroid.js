@@ -1,6 +1,14 @@
-// =============================================================================
-// asteroid.js — Asteroids: spawn, split, procedural shapes, cracks, collision
-// =============================================================================
+// ════════════════════════════════
+// SYSTEM: Enemy System
+// FILE: js/asteroid.js
+// RESPONSIBLE FOR:
+//   - Asteroid entity management (spawn, update, draw)
+//   - Collision detection and damage processing
+//   - Splitting and visual variants
+// DEPENDS ON: Camera, Particles, Audio, CrystalManager, CONFIG
+// EXPOSES TO: All systems (AsteroidManager)
+// LAST MODIFIED: 2026-03-16
+// ════════════════════════════════
 
 const AsteroidManager = (() => {
     const asteroids = [];
@@ -11,11 +19,12 @@ const AsteroidManager = (() => {
     function createAsteroid(type, wx, wy, avx, avy) {
         const cfg = CONFIG.ASTEROID_TYPES[type];
         const radius = cfg.radiusMin + Math.random() * (cfg.radiusMax - cfg.radiusMin);
-        const vertexCount = 10 + Math.floor(Math.random() * 6);
+        const vertexCount = type === 'comet' ? 16 + Math.floor(Math.random() * 8) : 10 + Math.floor(Math.random() * 6);
         const points = [];
         for (let i = 0; i < vertexCount; i++) {
             const a = (i / vertexCount) * Math.PI * 2;
-            const r = radius * (0.8 + Math.random() * 0.4);
+            const variance = type === 'comet' ? 0.9 + Math.random() * 0.1 : 0.8 + Math.random() * 0.4;
+            const r = radius * variance;
             points.push(Math.cos(a) * r, Math.sin(a) * r);
         }
 
@@ -46,8 +55,8 @@ const AsteroidManager = (() => {
     function spawnAsteroid(difficulty, forcedType) {
         difficulty = difficulty || Difficulty.current;
         // Pick a random alive ship to target
-        const ships = (typeof getAliveShips === 'function') ? getAliveShips() : [Ship];
-        const targetShip = ships[Math.floor(Math.random() * ships.length)] || Ship;
+        const ships = (typeof getAliveShips === 'function') ? getAliveShips() : (typeof Ship !== 'undefined' && Ship ? [Ship] : []);
+        const targetShip = ships.length > 0 ? ships[Math.floor(Math.random() * ships.length)] : { worldX: CONFIG.SCREEN_W / 2, worldY: CONFIG.SCREEN_H / 2 };
         const shipX = targetShip.worldX, shipY = targetShip.worldY;
         const buffer = CONFIG.SPAWN_BUFFER;
         const halfW = CONFIG.SCREEN_W / 2 + buffer;
@@ -105,6 +114,86 @@ const AsteroidManager = (() => {
         return ast;
     }
 
+    // Mini-Events Logic
+    function triggerEvent(difficulty) {
+        difficulty = difficulty || Difficulty.current;
+        const phase = difficulty.name;
+        
+        let possibleEvents = [];
+        if (phase === 'Warm-up') return; // No events in warm-up
+        if (phase === 'Early') possibleEvents = ['Asteroid Swarm'];
+        if (phase === 'Mid') possibleEvents = ['Asteroid Swarm', 'Mega Asteroid', 'Asteroid Run'];
+        if (phase === 'Hard' || phase === 'Intense' || phase === 'Chaos') {
+            possibleEvents = ['Asteroid Swarm', 'Mega Asteroid', 'Comet Storm', 'Asteroid Run'];
+        }
+
+        if (possibleEvents.length === 0) return;
+        
+        const eventType = possibleEvents[Math.floor(Math.random() * possibleEvents.length)];
+        console.log(`[EVENT] Triggering mini-event: ${eventType}`);
+        
+        const ships = (typeof getAliveShips === 'function') ? getAliveShips() : (typeof Ship !== 'undefined' && Ship ? [Ship] : []);
+        const targetShip = ships.length > 0 ? ships[Math.floor(Math.random() * ships.length)] : { worldX: CONFIG.SCREEN_W / 2, worldY: CONFIG.SCREEN_H / 2 };
+        const shipX = targetShip.worldX, shipY = targetShip.worldY;
+
+        switch (eventType) {
+            case 'Asteroid Swarm': {
+                const count = 15 + Math.floor(Math.random() * 15); // 15-30
+                for (let i = 0; i < count; i++) {
+                    setTimeout(() => {
+                        const type = Math.random() > 0.8 ? 'medium' : 'small';
+                        spawnAsteroid(difficulty, type);
+                    }, i * 150);
+                }
+                break;
+            }
+            case 'Mega Asteroid': {
+                spawnAsteroid(difficulty, 'mega');
+                break;
+            }
+            case 'Comet Storm': {
+                const count = 3 + Math.floor(Math.random() * 3); // 3-5
+                for (let i = 0; i < count; i++) {
+                    setTimeout(() => {
+                        spawnAsteroid(difficulty, 'comet');
+                    }, i * 300);
+                }
+                break;
+            }
+            case 'Asteroid Run': {
+                // Group of small fast asteroids aiming exactly at the player from one point
+                const count = 10 + Math.floor(Math.random() * 5); // 10-15
+                const buffer = CONFIG.SPAWN_BUFFER + 100;
+                const dist = CONFIG.SCREEN_W / 2 + buffer;
+                const angleToShip = Math.random() * Math.PI * 2;
+                
+                // Spawn origin
+                const sx = shipX + Math.cos(angleToShip) * dist;
+                const sy = shipY + Math.sin(angleToShip) * dist;
+                
+                for (let i = 0; i < count; i++) {
+                    setTimeout(() => {
+                        // slightly adjusted angle for formation
+                        const adjustedAngle = (Math.atan2(shipY - sy, shipX - sx) + Math.PI) * -1 + (Math.random() - 0.5) * 0.2; 
+                        
+                        const speed = (180 + Math.random() * 50) * difficulty.speedMult; // Fast
+                        // They start near the exact same spot but slightly offset
+                        const ox = sx + (Math.random() - 0.5) * 80;
+                        const oy = sy + (Math.random() - 0.5) * 80;
+                        
+                        const ast = createAsteroid('small', ox, oy,
+                            Math.cos(adjustedAngle) * speed,
+                            Math.sin(adjustedAngle) * speed
+                        );
+                        asteroids.push(ast);
+                        totalSpawned++;
+                    }, i * 100);
+                }
+                break;
+            }
+        }
+    }
+
     function addCracks(ast) {
         const targetCount = Math.floor((1 - ast.hp / ast.maxHp) * 7);
         while (ast.cracks.length < targetCount) {
@@ -135,8 +224,8 @@ const AsteroidManager = (() => {
         ast.hp -= amount;
         addCracks(ast);
 
-        // Impact "Scars" - semi-persistent dark marks
-        if (hx !== undefined && hy !== undefined && ast.scars.length < 15) {
+        // Impact "Scars" - semi-persistent dark marks (NOT for comets - they have fiery bodies)
+        if (ast.type !== 'comet' && hx !== undefined && hy !== undefined && ast.scars.length < 15) {
             const dx = hx - ast.worldX, dy = hy - ast.worldY;
             const cos = Math.cos(-ast.angle), sin = Math.sin(-ast.angle);
             ast.scars.push({
@@ -163,7 +252,11 @@ const AsteroidManager = (() => {
             // 4. Thick Rock Dust Cloud
             Particles.createExplosion(hx, hy, 8, [80, 80, 80], [40, 40, 40], [2.0, 6.0], [30, 100], 0.8);
 
-            Camera.shake(2.5, 0.12);
+            // Only shake camera if roughly on-screen
+            const sx = Camera.toScreenX(ast.worldX), sy = Camera.toScreenY(ast.worldY);
+            if (sx > -50 && sx < CONFIG.SCREEN_W + 50 && sy > -50 && sy < CONFIG.SCREEN_H + 50) {
+                Camera.shake(2.5, 0.12);
+            }
         }
 
         // Rare crystal shedding (3% chance on hit)
@@ -187,11 +280,16 @@ const AsteroidManager = (() => {
         // Enhanced Explosion
         const pColor = [Math.floor(ast.color[0] * 255), Math.floor(ast.color[1] * 255), Math.floor(ast.color[2] * 255)];
         Particles.createExplosion(ast.worldX, ast.worldY, 50, pColor, [60, 60, 60], [1, 5], [40, 200], 0.7);
-        Audio.explosion();
-        
-        // Intense screen shake for big ones
-        if (ast.radius > 40) Camera.shake(12, 0.5);
-        else Camera.shake(5, 0.3);
+        // Only play sound and shake if roughly on-screen
+        const sx = Camera.toScreenX(ast.worldX), sy = Camera.toScreenY(ast.worldY);
+        let isOnScreen = (sx > -100 && sx < CONFIG.SCREEN_W + 100 && sy > -100 && sy < CONFIG.SCREEN_H + 100);
+
+        if (isOnScreen) {
+            Audio.explosion();
+            // Intense screen shake for big ones
+            if (ast.radius > 40) Camera.shake(12, 0.5);
+            else Camera.shake(5, 0.3);
+        }
 
         // Get player luck stats for rare crystals
         let luckyChance = 0;
@@ -206,6 +304,7 @@ const AsteroidManager = (() => {
         }
 
         const dropCount = {
+            'mega': 15 + Math.floor(Math.random() * 10),
             'giant': 9 + Math.floor(Math.random() * 6),
             'large': 5 + Math.floor(Math.random() * 4),
             'medium': 2 + Math.floor(Math.random() * 3),
@@ -220,7 +319,7 @@ const AsteroidManager = (() => {
             
             let type = 'basic';
             const rareRoll = Math.random();
-            const rareThreshold = 0.05 + luckyChance + (explosiveRanks * 0.1);
+            const rareThreshold = 0.15 + luckyChance + (explosiveRanks * 0.1);
             if (rareRoll < rareThreshold) type = 'rare';
 
             CrystalManager.spawn(ast.worldX, ast.worldY, cvx, cvy, type);
@@ -313,6 +412,7 @@ const AsteroidManager = (() => {
     }
 
     function update(dt, difficulty) {
+        let scoreGained = 0;
         spawnTimer -= dt;
         if (spawnTimer <= 0 && asteroids.length < difficulty.maxAsteroids) {
             spawnAsteroid(difficulty);
@@ -337,8 +437,10 @@ const AsteroidManager = (() => {
                 }
 
                 // Lethal Tail damage
-                const allShips = (typeof getAllShips === 'function') ? getAllShips() : [Ship];
+                const allShips = (typeof getAllShips === 'function') ? getAllShips() : (typeof Ship !== 'undefined' && Ship ? [Ship] : []);
                 allShips.forEach(ship => {
+                    const absList = ship.id === 2 && typeof Abilities2 !== 'undefined' ? Abilities2 : (typeof Abilities !== 'undefined' ? Abilities : null);
+                    
                     if (ship.dead || ship.invincibilityTime > 0) return;
                     // Define tail as a line/area behind the comet
                     const dx = ship.worldX - ast.worldX;
@@ -350,13 +452,17 @@ const AsteroidManager = (() => {
                         const shipAngle = Math.atan2(dy, dx);
                         const angleDiff = Math.abs(shipAngle - (velocityAngle + Math.PI));
                         if (angleDiff < 0.8 || angleDiff > Math.PI * 2 - 0.8) {
-                            ship.takeDamage(ast.vx * 0.5, ast.vy * 0.5);
+                            if (absList && absList.shieldActive) {
+                                absList.breakShield();
+                            } else {
+                                ship.takeDamage(ast.vx * 0.5, ast.vy * 0.5);
+                            }
                         }
                     }
                 });
             }
 
-            const allShips = (typeof getAliveShips === 'function') ? getAliveShips() : [Ship];
+            const allShips = (typeof getAliveShips === 'function') ? getAliveShips() : (typeof Ship !== 'undefined' && Ship ? [Ship] : []);
             let minDist2 = Infinity;
             allShips.forEach(s => {
                 const ddx = ast.worldX - s.worldX, ddy = ast.worldY - s.worldY;
@@ -368,7 +474,7 @@ const AsteroidManager = (() => {
                 continue;
             }
 
-            if (!Ship.dead && Ship.invincibilityTime <= 0) {
+            if (typeof Ship !== 'undefined' && Ship && !Ship.dead && Ship.invincibilityTime <= 0) {
                 const shipPoints = Ship.getCollisionPoints();
                 let hit = false;
                 for (const pt of shipPoints) {
@@ -379,19 +485,52 @@ const AsteroidManager = (() => {
                 }
                 if (!hit) hit = circleHit(ast, Ship.worldX, Ship.worldY, 10);
                 if (hit) {
-                    const isGameOver = Ship.takeDamage(ast.vx, ast.vy);
-                    if (isGameOver) return 'GAME_OVER';
+                    if (ast.type === 'comet' && Abilities && Abilities.shieldActive) {
+                         Abilities.breakShield();
+                         continue; // Comet passes through unchanged
+                    }
+                    const shipDead = Ship.takeDamage(ast.vx, ast.vy);
+                    if (shipDead && (!Ship2 || Ship2.dead)) return { score: 0, status: 'GAME_OVER' };
                 }
             }
         }
 
-        for (let i = 0; i < asteroids.length; i++) {
-            for (let j = i + 1; j < asteroids.length; j++) {
+        // Collision: Asteroid vs Asteroid
+        for (let i = asteroids.length - 1; i >= 0; i--) {
+            for (let j = i - 1; j >= 0; j--) {
                 const a = asteroids[i], b = asteroids[j];
+                if (!a || !b) continue; // safety check
                 const dx = b.worldX - a.worldX, dy = b.worldY - a.worldY;
                 const dist = Math.sqrt(dx * dx + dy * dy);
                 const minDist = (a.radius + b.radius) * 0.7;
-                if (dist < minDist && dist > 0) {
+
+                if (dist < minDist) {
+                    if (a.type === 'comet' && b.type === 'comet') {
+                        // ☄️☄️ BOOM! 2 Comets collided!
+                        const avgX = (a.worldX + b.worldX) / 2;
+                        const avgY = (a.worldY + b.worldY) / 2;
+                        Particles.createExplosion(avgX, avgY, 40, [255, 100, 0], [255, 255, 50], [2, 6], [100, 300], 1.5);
+                        Particles.flash([255, 150, 50], 0.3);
+                        Audio.explosion();
+                        Camera.shake(20, 0.6);
+                        
+                        // Destroy both
+                        destroy(a);
+                        destroy(b);
+                        continue;
+                    }
+
+                    if (a.type === 'comet' && b.type !== 'comet') {
+                        // Comet 'a' destroys or severely damages asteroid 'b' without losing much momentum
+                        if (damage(b, 50, b.worldX, b.worldY)) scoreGained += b.score;
+                        continue;
+                    }
+                    if (b.type === 'comet' && a.type !== 'comet') {
+                        // Comet 'b' destroys/damages asteroid 'a'
+                        if (damage(a, 50, a.worldX, a.worldY)) scoreGained += a.score;
+                        continue;
+                    }
+
                     const nx = dx / dist, ny = dy / dist;
                     const dvx = b.vx - a.vx, dvy = b.vy - a.vy;
                     const massA = a.radius * a.radius;
@@ -409,7 +548,7 @@ const AsteroidManager = (() => {
                 }
             }
         }
-        return null;
+        return { score: scoreGained, status: '' };
     }
 
     function draw(ctx) {
@@ -453,8 +592,17 @@ const AsteroidManager = (() => {
 
             ctx.rotate(ast.angle);
 
-            // Grey Body
-            ctx.fillStyle = `rgb(${ast.color[0]},${ast.color[1]},${ast.color[2]})`;
+            // Comet Body Base (warmer grey with an inner glow for heat)
+            if (ast.type === 'comet') {
+                 const coreGrad = ctx.createRadialGradient(0, 0, 0, 0, 0, ast.radius);
+                 coreGrad.addColorStop(0, 'rgba(255, 220, 150, 1)');
+                 coreGrad.addColorStop(0.5, 'rgba(200, 100, 50, 1)');
+                 coreGrad.addColorStop(1, 'rgba(100, 50, 50, 1)');
+                 ctx.fillStyle = coreGrad;
+            } else {
+                 ctx.fillStyle = `rgb(${ast.color[0]},${ast.color[1]},${ast.color[2]})`;
+            }
+            
             ctx.beginPath();
             ctx.moveTo(ast.points[0], ast.points[1]);
             for (let i = 1; i < ast.vertexCount; i++) ctx.lineTo(ast.points[i * 2], ast.points[i * 2 + 1]);
@@ -485,9 +633,14 @@ const AsteroidManager = (() => {
                 });
             }
 
-            // High contrast outline
-            ctx.strokeStyle = `rgba(100, 100, 100, 0.6)`;
-            ctx.lineWidth = 1.2;
+            // High contrast outline (orange for comets)
+            if (ast.type === 'comet') {
+                 ctx.strokeStyle = `rgba(255, 100, 0, 0.8)`;
+                 ctx.lineWidth = 2.5;
+            } else {
+                 ctx.strokeStyle = `rgba(100, 100, 100, 0.6)`;
+                 ctx.lineWidth = 1.2;
+            }
             ctx.beginPath();
             ctx.moveTo(ast.points[0], ast.points[1]);
             for (let i = 1; i < ast.vertexCount; i++) ctx.lineTo(ast.points[i * 2], ast.points[i * 2 + 1]);
@@ -524,6 +677,7 @@ const AsteroidManager = (() => {
         isPointInside,
         circleHit,
         spawn: spawnAsteroid,
+        triggerEvent,
         get count() { return asteroids.length; },
     };
 })();

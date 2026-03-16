@@ -1,12 +1,20 @@
-// =============================================================================
-// audio.js — Procedural sound synthesis via Web Audio API
-// =============================================================================
+// ════════════════════════════════
+// SYSTEM: Audio System
+// FILE: js/audio.js
+// RESPONSIBLE FOR:
+//   - Synthesizes or plays sound effects
+//   - Web Audio API abstraction
+// DEPENDS ON: None
+// EXPOSES TO: All systems (Audio object)
+// LAST MODIFIED: 2026-03-16
+// ════════════════════════════════
 
 const Audio = (() => {
     let ctx = null;
     let masterGain = null;
     let initialized = false;
 
+    // Initialize the Web Audio Context
     function init() {
         if (initialized) return;
         try {
@@ -21,6 +29,7 @@ const Audio = (() => {
         }
     }
 
+    // Ensure AudioContext is running before scheduling audio operations
     function ensureContext() {
         if (!initialized) init();
         if (ctx && ctx.state === 'suspended') {
@@ -66,23 +75,27 @@ const Audio = (() => {
     return {
         init,
 
+        // Play shooting sound
         shoot() {
             playTone(800, 0.08, 'square', 0.15);
             console.log('[AUDIO] shoot');
         },
 
+        // Play explosion sound effect
         explosion() {
             playNoise(0.4, 0.4);
             playTone(80, 0.3, 'sawtooth', 0.2);
             console.log('[AUDIO] explosion');
         },
 
+        // Play crystal collection chime
         crystalCollect() {
             playTone(1200, 0.1, 'sine', 0.15);
             setTimeout(() => playTone(1600, 0.1, 'sine', 0.12), 50);
             console.log('[AUDIO] crystal collect');
         },
 
+        // Play level up sequence tone
         levelUp() {
             const notes = [523, 659, 784, 1047];
             notes.forEach((f, i) => {
@@ -91,28 +104,33 @@ const Audio = (() => {
             console.log('[AUDIO] level up');
         },
 
+        // Play damage taken sound
         hit() {
             playNoise(0.2, 0.5);
             playTone(150, 0.2, 'sawtooth', 0.3);
             console.log('[AUDIO] hit');
         },
 
+        // Play ability activation sound
         abilityActivate() {
             playTone(400, 0.05, 'square', 0.2);
             setTimeout(() => playTone(600, 0.1, 'sine', 0.25), 50);
             console.log('[AUDIO] ability activate');
         },
 
+        // Play countdown beep
         countdown() {
             playTone(440, 0.15, 'square', 0.2);
             console.log('[AUDIO] countdown beep');
         },
 
+        // Play countdown GO sound
         countdownGo() {
             playTone(880, 0.3, 'square', 0.25);
             console.log('[AUDIO] countdown GO');
         },
 
+        // Play engine roar ambient sound
         engineRoar() {
             // Low-pitched noise + smooth sine for engine sound
             playNoise(3.0, 0.15);
@@ -120,14 +138,17 @@ const Audio = (() => {
             console.log('[AUDIO] engine roar');
         },
 
+        // Play menu selection blip
         menuSelect() {
             playTone(600, 0.05, 'square', 0.1);
         },
 
+        // Play menu confirm sound
         menuConfirm() {
             playTone(800, 0.1, 'sine', 0.2);
         },
 
+        // Play game over sequence tone
         gameOver() {
             const notes = [400, 350, 300, 200];
             notes.forEach((f, i) => {
@@ -136,6 +157,7 @@ const Audio = (() => {
             console.log('[AUDIO] game over');
         },
 
+        // Set master volume
         setVolume(v) {
             if (masterGain) masterGain.gain.value = Math.max(0, Math.min(1, v));
         }

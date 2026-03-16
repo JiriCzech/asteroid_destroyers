@@ -1,6 +1,13 @@
-// =============================================================================
-// input.js — Keyboard + Gamepad input abstraction (P1 + P2 support)
-// =============================================================================
+// ════════════════════════════════
+// SYSTEM: Input System
+// FILE: js/input.js
+// RESPONSIBLE FOR:
+//   - Capturing keyboard events (P1 & P2, menus)
+//   - Capturing gamepad events
+// DEPENDS ON: None
+// EXPOSES TO: Input object
+// LAST MODIFIED: 2026-03-16
+// ════════════════════════════════
 
 const Input = (() => {
     // Action states — polled every frame
@@ -28,6 +35,7 @@ const Input = (() => {
     // Edge-triggered
     const pressed = {};
     const _keysDown = {};
+    let lastChar = null;
 
     // P1 key map
     const KEY_MAP = {
@@ -72,6 +80,7 @@ const Input = (() => {
     };
 
     window.addEventListener('keydown', (e) => {
+        if (!e.key) return; // Safety check
         const key = e.key.toLowerCase();
         _keysDown[key] = true;
 
@@ -80,9 +89,15 @@ const Input = (() => {
 
         const sharedAction = SHARED_KEY_MAP[key];
         if (sharedAction) pressed[sharedAction] = true;
+
+        // Capture A-Z for nicknames
+        if (e.key.length === 1 && /[a-zA-Z]/.test(e.key)) {
+            lastChar = e.key.toUpperCase();
+        }
     });
 
     window.addEventListener('keyup', (e) => {
+        if (!e.key) return; // Safety check
         const key = e.key.toLowerCase();
         _keysDown[key] = false;
     });
@@ -91,6 +106,7 @@ const Input = (() => {
     let gamepads = [];
     let prevGamepadButtons = [[], []];
 
+    // Poll any connected gamepads and update the internal list
     function pollGamepad() {
         const gps = navigator.getGamepads ? navigator.getGamepads() : [];
         gamepads = [];
@@ -101,6 +117,7 @@ const Input = (() => {
         }
     }
 
+    // Send vibration feedback to a gamepad if supported
     function vibrate(strongMag, weakMag, duration, playerIdx = 0) {
         const gp = gamepads[playerIdx];
         if (gp && gp.vibrationActuator) {
@@ -113,6 +130,7 @@ const Input = (() => {
         }
     }
 
+    // Update the state of all input actions for the current frame
     function update() {
         // Reset continuous actions
         for (const key in actions) actions[key] = false;
@@ -169,8 +187,10 @@ const Input = (() => {
         processGamepad(gamepads[1], 1);
     }
 
+    // Clear edge-triggered states after they are processed
     function consumePressed() {
         for (const key in pressed) pressed[key] = false;
+        lastChar = null;
     }
 
     return {
@@ -179,6 +199,8 @@ const Input = (() => {
         update,
         consumePressed,
         vibrate,
+        get lastChar() { return lastChar; },
+        // Check if gamepad is connected for player index
         isGamepadConnected(idx = 0) { return gamepads[idx] != null; },
     };
 })();

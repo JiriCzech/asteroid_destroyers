@@ -1,6 +1,14 @@
-// =============================================================================
-// camera.js — World/screen transform, parallax stars, screen shake
-// =============================================================================
+// ════════════════════════════════
+// SYSTEM: Camera System
+// FILE: js/camera.js
+// RESPONSIBLE FOR:
+//   - Tracking player ship viewport
+//   - Creating parallax background effect
+//   - Applying screen shake
+// DEPENDS ON: None
+// EXPOSES TO: All systems (Camera object)
+// LAST MODIFIED: 2026-03-16
+// ════════════════════════════════
 
 const Camera = (() => {
     let x = 0, y = 0;
@@ -14,6 +22,7 @@ const Camera = (() => {
         { count: 50, speed: 0.4, size: 1.8, alpha: 0.8, stars: [] },
     ];
 
+    // Initialize the parallax star layers
     function initStars() {
         const W = CONFIG.SCREEN_W * 2;
         const H = CONFIG.SCREEN_H * 2;
@@ -38,6 +47,7 @@ const Camera = (() => {
         console.log('[CAMERA] Atmosphere initialized: Stars');
     }
 
+    // Start a screen shake effect with given intensity and duration
     function shake(intensity, duration) {
         shakeIntensity = intensity;
         shakeDuration = duration;
@@ -45,6 +55,7 @@ const Camera = (() => {
         console.log('[CAMERA] Screen shake: intensity=' + intensity + ' duration=' + duration);
     }
 
+    // Update camera position to follow target and process screen shake
     function update(dt, shipX, shipY) {
         x = shipX;
         y = shipY;
@@ -60,14 +71,17 @@ const Camera = (() => {
         }
     }
 
+    // Convert world X coordinate to screen X coordinate
     function toScreenX(wx) {
         return wx - x + CONFIG.SCREEN_W / 2 + offsetX;
     }
 
+    // Convert world Y coordinate to screen Y coordinate
     function toScreenY(wy) {
         return wy - y + CONFIG.SCREEN_H / 2 + offsetY;
     }
 
+    // Apply camera translation to the canvas rendering context
     function applyTransform(ctx) {
         ctx.save();
         ctx.translate(
@@ -76,10 +90,12 @@ const Camera = (() => {
         );
     }
 
+    // Restore the canvas rendering context transformation
     function restoreTransform(ctx) {
         ctx.restore();
     }
 
+    // Draw the parallax star background
     function drawStars(ctx, time) {
         const W = CONFIG.SCREEN_W * 2;
         const H = CONFIG.SCREEN_H * 2;
@@ -117,6 +133,7 @@ const Camera = (() => {
         });
     }
 
+    // Instantly set the camera position without interpolation
     function setPos(newX, newY) {
         x = newX;
         y = newY;

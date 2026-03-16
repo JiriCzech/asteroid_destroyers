@@ -1,0 +1,179 @@
+{
+  "menu": {
+    "start": {
+      "title": "ASTEROID DESTROYERS",
+      "singleplayer": "SINGLEPLAYER",
+      "multiplayer": "MULTIPLAYER",
+      "leaderboard": "LEADERBOARD",
+      "feedback": "FEEDBACK",
+      "language": "FLAG_ICON",
+      "p1_color": "P1 color:",
+      "p2_color": "P2 color:",
+      "p1_short": "P1",
+      "p2_short": "P2",
+      "play": "[ PLAY ]",
+      "play_button": "[ PLAY ]",
+      "back": "[ BACK ]",
+      "back_button": "[ BACK ]",
+      "press_enter": "PRESS ENTER TO CONTINUE"
+    },
+    "pause": {
+      "title": "PAUSE",
+      "resume": "RESUME",
+      "back_to_menu": "BACK TO MENU",
+      "abilities_label": "ABILITIES:",
+      "upgrades_label": "UPGRADES:",
+      "player": "PLAYER",
+      "destroyed": "DESTROYED"
+    },
+    "upgrade": {
+      "title": "UPGRADE",
+      "player": "PLAYER",
+      "player1": "PLAYER 1",
+      "player2": "PLAYER 2",
+      "evolution": "★ EVOLUTION",
+      "selected": "✓ SELECTED",
+      "reroll": "REROLL (TAB/Y)",
+      "confirm": "CONFIRM"
+    },
+    "game_over": {
+      "title": "GAME OVER",
+      "time": "Time:",
+      "level": "Level:",
+      "score": "Score:",
+      "enter_nick": "Enter nick (3 letters):",
+      "save": "[ SAVE ]",
+      "saved_as": "✓ Saved as",
+      "continue": "[ CONTINUE ]"
+    }
+  },
+  "ui": {
+    "hud": {
+      "last_life": "LAST LIFE!",
+      "level_short": "Lv.",
+      "reviving": "REVIVING",
+      "give_life": "Give life",
+      "coop_2p": "2P CO-OP"
+    },
+    "feedback": {
+      "title": "Feedback",
+      "desc": "Thank you for playing! I'd love to hear your thoughts, improvement ideas, or bug reports.",
+      "name_label": "Name:",
+      "name_placeholder": "",
+      "email_label": "E-mail:",
+      "email_placeholder": "",
+      "msg_label": "Message:",
+      "msg_placeholder": "What's on your mind?",
+      "cancel": "Cancel",
+      "submit": "Send",
+      "sending": "Sending...",
+      "success": "Thank you for your message!",
+      "error": "Error sending: ",
+      "error_generic": "Error sending. Please try again later.",
+      "error_conn": "Connection error. Please try again later."
+    },
+    "leaderboard": {
+      "singleplayer": "◀  SINGLEPLAYER  ▶",
+      "multiplayer": "◀  MULTIPLAYER  ▶",
+      "no_records": "No records yet",
+      "back": "[ BACK ]"
+    },
+    "controls": {
+      "root": "{move} menu | {confirm} confirm",
+      "selection": "{move} menu | {lr} color | {confirm} confirm",
+      "upgrade": "{lr} select | {confirm} confirm",
+      "gameover_nick": "{move} letter | {confirm} next/save",
+      "gameover_done": "{confirm} continue",
+      "leaderboard": "{confirm} continue"
+    }
+  },
+  "phases": {
+    "warmup": "Warm-up",
+    "early": "Early",
+    "mid": "Mid",
+    "hard": "Hard",
+    "intense": "Intense",
+    "chaos": "Chaos"
+  },
+  "messages": {
+    "intro": "Brainstorm Games presents",
+    "all_ships_lost": "ALL SHIPS LOST",
+    "everyone_destroyed": "EVERYONE DESTROYED",
+    "destroyed": "DESTROYED",
+    "victory": "VICTORY!"
+  },
+  "upgrades": {
+    "damage": { "name": "Damage", "bonus": "Piercing Rounds" },
+    "fire_rate": { "name": "Fire Rate", "bonus": "Overcharge — every 5th shot 3× dmg" },
+    "cooldown": { "name": "Cooldown", "bonus": "Echo — 20% chance for 2× activation" },
+    "speed": { "name": "Speed", "bonus": "Flame trail behind ship" },
+    "luck": { "name": "Luck", "bonus": "Magnetic burst when collecting rare crystals" },
+    "heal": { "name": "Extra Life" }
+  },
+  "abilities": {
+    "A3": {
+      "name": "Energy Shield",
+      "r1": "Deflects 1 hit, small dmg on impact",
+      "r2": "4s + reflects dmg",
+      "r3": "5s + shockwave on break",
+      "evo_name": "Kinetic Shield",
+      "evo_desc": "Kinetic Shield — impact destroys asteroids"
+    },
+    "A6": {
+      "name": "Magnet Ring",
+      "r1": "Attracts crystals",
+      "r2": "Wider range, faster",
+      "r3": "Crystal Surge — collect = +fire rate",
+      "evo_name": "Gravity Well",
+      "evo_desc": "Gravity Well — slows down asteroids"
+    },
+    "A5": {
+      "name": "Drones",
+      "r1": "+1 drone",
+      "r2": "+2 drones",
+      "r3": "+3 drones, faster fire",
+      "evo_name": "Drone Swarm",
+      "evo_desc": "Drone Swarm — drones fire lasers"
+    },
+    "A2": {
+      "name": "Laser Beam",
+      "r1": "Burst beam (dmg 5)",
+      "r2": "Stronger burst (dmg 10)",
+      "r3": "Ultimate burst (dmg 20)",
+      "evo_name": "Rapid Beam",
+      "evo_desc": "Rapid Beam — CD reduced to 3s"
+    },
+    "A7": {
+      "name": "Rocket Swarm",
+      "r1": "2 homing rockets",
+      "r2": "4 homing rockets",
+      "r3": "6 homing rockets",
+      "evo_name": "Cluster Demolition",
+      "evo_desc": "Cluster Demolition — rockets split"
+    },
+    "A1": {
+      "name": "Nova Burst",
+      "r1": "12 proj. spiral, pushback",
+      "r2": "14 proj. +dmg",
+      "r3": "16 proj. piercing, destroys medium",
+      "evo_name": "Chain Reaction",
+      "evo_desc": "Chain Reaction — destroyed asteroids explode"
+    },
+    "A8": {
+      "name": "Black Hole",
+      "r1": "Singularity 4s (1 hole)",
+      "r2": "Wider pull, 5s (2 holes)",
+      "r3": "Event Horizon — eats small (3 holes)",
+      "evo_name": "Void Collapse",
+      "evo_desc": "Void Collapse — explosion on end"
+    },
+    "A9": {
+      "name": "Twin Blaster",
+      "r1": "Double shot",
+      "r2": "Double shot + piercing",
+      "r3": "Triple shot + spread",
+      "evo_name": "Explosive Payload",
+      "evo_desc": "Explosive Payload — bullets explode"
+    }
+  }
+}

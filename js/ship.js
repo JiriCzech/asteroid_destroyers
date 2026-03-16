@@ -1,7 +1,14 @@
-// =============================================================================
-// ship.js — Ship class: procedural graphics, physics, flame, lives
-// Supports multiple instances for local multiplayer
-// =============================================================================
+// ════════════════════════════════
+// SYSTEM: Player System
+// FILE: js/ship.js
+// RESPONSIBLE FOR:
+//   - Player ship physics, rendering, bounds
+//   - Input processing and state management
+//   - Multiplayer ship instancing
+// DEPENDS ON: Input, Camera, Particles, Audio, CONFIG
+// EXPOSES TO: All systems (Ship, Ship2, createShips, getAliveShips)
+// LAST MODIFIED: 2026-03-16
+// ════════════════════════════════
 
 class ShipInstance {
     constructor(id, inputBindings) {
@@ -28,19 +35,24 @@ class ShipInstance {
         return {
             thrustMult: 1.0,
             fireInterval: CONFIG.BASE_FIRE_INTERVAL,
-            damageMult: 1.0, // NEW
+            damageMult: 1.0,
             projectileCount: 1,
-            piercing: 0,           // Piercing Rounds upgrades
-            dronesCount: 0,        // Orbiting Drones upgrades
-            plasmaTrail: 0,        // Plasma Trail upgrades
-            luckyDrop: 0,          // Lucky Drops upgrades
+            piercing: 0,
+            dronesCount: 0,
             explosiveRounds: 0,
             magnetRadius: CONFIG.CRYSTAL_BASE_MAGNET,
             magnetBonus: 0,
-            magnetExplosion: 0,    // Explosion upon crystal collection
+            magnetExplosion: 0,
             extraInvincibility: 0,
             explosiveAsteroids: 0,
-            extraFriction: 0, // NEW
+            // New 5-level passive milestone flags
+            overcharge: false,      // Fire Rate Lvl 5: every 5th shot = 3x + explosion
+            cooldownReduction: 0,   // Cooldown: 0.0 to 0.5
+            abilityEcho: false,     // Cooldown Lvl 5: double trigger / 2x duration
+            flameTrail: false,      // Speed Lvl 5: burning trail behind ship
+            luckyDrop: 0,           // Luck: 0.0 to 0.5 rare crystal chance
+            magneticBurst: false,   // Luck Lvl 5: rare crystal explosion
+            shotCounter: 0,         // For overcharge tracking
         };
     }
 
@@ -117,20 +129,30 @@ class ShipInstance {
             this.droneAngle += dt * 2.0;
         }
 
-        // Plasma trail
-        if (this.stats.plasmaTrail > 0 && speed > 50) {
+        // Flame Trail (Speed Lvl 5 milestone)
+        if (this.stats.flameTrail && speed > 80) {
             this.plasmaTimer -= dt;
             if (this.plasmaTimer <= 0) {
-                this.plasmaTimer = 0.2; // Drop trail every 0.2s
-                ProjectileManager.spawnPlasmaDrop(this.worldX, this.worldY, this.stats.plasmaTrail);
+                this.plasmaTimer = 0.12; // Drop fire trail every 0.12s
+                const trailX = this.worldX - Math.cos(this.angle) * 20;
+                const trailY = this.worldY - Math.sin(this.angle) * 20;
+                // Damage nearby asteroids with flame trail
+                for (let j = AsteroidManager.asteroids.length - 1; j >= 0; j--) {
+                    const ast = AsteroidManager.asteroids[j];
+                    const dx = ast.worldX - trailX, dy = ast.worldY - trailY;
+                    if (dx * dx + dy * dy < 60 * 60) {
+                        AsteroidManager.damage(ast, 1, trailX, trailY);
+                    }
+                }
+                // Visual fire particles
+                Particles.createExplosion(trailX, trailY, 4, [255, 150, 0], [255, 80, 0], [1, 3], [20, 60], 0.4);
             }
         }
 
-        // Atmospheric Speed Trails (the "odlesk")
+        // Atmospheric Speed Trails
         if (speed > 250 && Math.random() < 0.3) {
             const tx = this.worldX - Math.cos(this.angle) * 15;
             const ty = this.worldY - Math.sin(this.angle) * 15;
-            // Soft violet/blue trail glow
             Particles.createExplosion(tx, ty, 1, [150, 100, 255], [100, 50, 200], [2, 5], [10, 30], 0.4);
         }
     }
@@ -173,6 +195,10 @@ class ShipInstance {
         if (this.dead) {
             // Draw revive beacon if in multiplayer
             if (GameState && GameState.multiplayer) {
+                // Check if the OTHER ship is alive and has more than 1 life
+                const otherShip = (this.id === 1) ? Ship2 : Ship;
+                if (!otherShip || otherShip.dead || otherShip.lives <= 1) return; // No point in drawing beacon
+
                 const sx = Camera.toScreenX(this.deathX);
                 const sy = Camera.toScreenY(this.deathY);
                 const pulse = Math.sin(time * 5) * 0.3 + 0.7;
@@ -220,8 +246,8 @@ class ShipInstance {
             const drps = this.stats.dronesCount;
             for (let i = 0; i < drps; i++) {
                 const ang = this.droneAngle + (i / drps) * Math.PI * 2;
-                const dX = Math.cos(ang) * 40;
-                const dY = Math.sin(ang) * 40;
+                const dX = Math.cos(ang) * 50;
+                const dY = Math.sin(ang) * 50;
 
                 ctx.save();
                 ctx.translate(dX, dY);
@@ -249,28 +275,75 @@ class ShipInstance {
         const g = Math.floor(this.color[1] * 255);
         const b = Math.floor(this.color[2] * 255);
 
-        // Fire Rate Milestone 5 Glow
-        if (this.stats.fireInterval < CONFIG.BASE_FIRE_INTERVAL * 0.7) { // ~Level 5
-            ctx.shadowBlur = 15;
-            ctx.shadowColor = `rgba(${r},${g},${b},0.6)`;
+        // --- VISUAL MILESTONES (5-level system) ---
+        const upgInst = this.id === 1 ? Upgrades : Upgrades2;
+        const dmgLv = upgInst ? upgInst.getLevel('DAMAGE') : 0;
+        const fireLv = upgInst ? upgInst.getLevel('FIRE_RATE') : 0;
+        const speedLv = upgInst ? upgInst.getLevel('SPEED') : 0;
+        const cdLv = upgInst ? upgInst.getLevel('COOLDOWN') : 0;
+        const luckLv = upgInst ? upgInst.getLevel('LUCK') : 0;
+
+        // FIRE RATE glow (level 3+)
+        if (fireLv >= 3) {
+            ctx.shadowBlur = 12;
+            ctx.shadowColor = `rgba(${r},${g},${b},0.5)`;
+        }
+        // FIRE RATE Lvl 5: Overcharge pulsing glow
+        if (fireLv >= 5) {
+            const oPulse = Math.sin(time * 12) * 0.3 + 0.7;
+            ctx.shadowBlur = 18;
+            ctx.shadowColor = `rgba(255, 200, 50, ${0.6 * oPulse})`;
         }
 
-        // Speed Milestone 10: Light Trail (drawn further back)
-        if (this.stats.thrustMult >= 1.45 && this.thrusting) { // Level 10
+        // DAMAGE Lvl 5: Fiery Aura (Piercing Rounds)
+        if (dmgLv >= 5) {
+            const auraPulse = Math.sin(time * 8) * 0.2 + 0.8;
+            const grad = ctx.createRadialGradient(0, 0, 0, 0, 0, 40);
+            grad.addColorStop(0, `rgba(255, 100, 0, ${0.35 * auraPulse})`);
+            grad.addColorStop(1, `rgba(255, 0, 0, 0)`);
+            ctx.fillStyle = grad;
+            ctx.beginPath();
+            ctx.arc(0, 0, 40, 0, Math.PI * 2);
+            ctx.fill();
+            if (Math.random() < 0.15) {
+                Particles.createSparkle(this.worldX + (Math.random()-0.5)*35, this.worldY + (Math.random()-0.5)*35, 1, [255, 120, 0]);
+            }
+        } else if (dmgLv >= 3) {
+            ctx.shadowBlur = 12;
+            ctx.shadowColor = '#f62';
+        }
+
+        // SPEED Lvl 5: Flame Trail particles around hull
+        if (speedLv >= 5 && this.thrusting && Math.random() < 0.15) {
+            const rx = (Math.random() - 0.5) * 25;
+            const ry = (Math.random() - 0.5) * 25;
+            Particles.createSparkle(this.worldX + rx, this.worldY + ry, 2, [255, 150, 0]);
+        }
+
+        // COOLDOWN Lvl 5: Subtle blue echo aura
+        if (cdLv >= 5) {
             ctx.save();
-            ctx.globalAlpha = 0.3;
-            ctx.translate(-10, 0); // Ghost slightly behind
+            ctx.strokeStyle = `rgba(100, 200, 255, ${0.25 + Math.sin(time * 4) * 0.15})`;
+            ctx.lineWidth = 2;
+            ctx.setLineDash([4, 4]);
+            ctx.beginPath();
+            ctx.arc(0, 0, 26, 0, Math.PI * 2);
             ctx.stroke();
             ctx.restore();
         }
 
-        // Ship body
+        // LUCK Lvl 5: Subtle green sparkle
+        if (luckLv >= 5 && Math.random() < 0.05) {
+            Particles.createSparkle(this.worldX + (Math.random()-0.5)*30, this.worldY + (Math.random()-0.5)*30, 1, [0, 255, 130]);
+        }
+
+        // Ship body (Scaled for FullHD)
         ctx.fillStyle = `rgb(${r},${g},${b})`;
         ctx.beginPath();
-        ctx.moveTo(20, 0);
-        ctx.lineTo(-12, -14);
-        ctx.lineTo(-8, 0);
-        ctx.lineTo(-12, 14);
+        ctx.moveTo(25, 0);
+        ctx.lineTo(-15, -18);
+        ctx.lineTo(-10, 0);
+        ctx.lineTo(-15, 18);
         ctx.closePath();
         ctx.lineJoin = 'round';
         ctx.fill();
@@ -291,7 +364,7 @@ class ShipInstance {
     _drawFlame(ctx, time) {
         const flicker = Math.sin(time * 30) * 0.2 + 0.8;
         const power = this.thrustPower * flicker;
-        const flameLen = 25 * power + Math.random() * 8;
+        const flameLen = 32 * power + Math.random() * 10;
 
         // 1. Outer Atmospheric Glow (Violet/Purple)
         ctx.fillStyle = `rgba(180, 100, 255, ${(0.4 * power).toFixed(2)})`;
@@ -341,9 +414,9 @@ class ShipInstance {
     getCollisionPoints() {
         const cos = Math.cos(this.angle), sin = Math.sin(this.angle);
         return [
-            { x: this.worldX + cos * 20, y: this.worldY + sin * 20 },
-            { x: this.worldX + Math.cos(this.angle + 2.4) * 16, y: this.worldY + Math.sin(this.angle + 2.4) * 16 },
-            { x: this.worldX + Math.cos(this.angle - 2.4) * 16, y: this.worldY + Math.sin(this.angle - 2.4) * 16 },
+            { x: this.worldX + cos * 25, y: this.worldY + sin * 25 },
+            { x: this.worldX + Math.cos(this.angle + 2.4) * 20, y: this.worldY + Math.sin(this.angle + 2.4) * 20 },
+            { x: this.worldX + Math.cos(this.angle - 2.4) * 20, y: this.worldY + Math.sin(this.angle - 2.4) * 20 },
         ];
     }
 }

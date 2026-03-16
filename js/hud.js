@@ -1,12 +1,19 @@
-// =============================================================================
-// hud.js — HUD: timer, lives (hearts), XP bar, score, ability cooldowns
-// Better text contrast with dark outlines
-// =============================================================================
+// ════════════════════════════════
+// SYSTEM: HUD System
+// FILE: js/hud.js
+// RESPONSIBLE FOR:
+//   - HUD: timer, lives (hearts), XP bar, score
+//   - Ability cooldown indicators
+// DEPENDS ON: GameState, CONFIG, Ship, CrystalManager, Abilities
+// EXPOSES TO: All systems (HUD object)
+// LAST MODIFIED: 2026-03-16
+// ════════════════════════════════
 
 const HUD = (() => {
     let displayScore = 0;
     let targetScore = 0;
 
+    // Set the target score to animate towards
     function setScore(score) {
         targetScore = score;
     }
@@ -25,6 +32,7 @@ const HUD = (() => {
         ctx.fillText(text, x, y);
     }
 
+    // Step the score animation towards the target score
     function update(dt) {
         if (displayScore < targetScore) {
             displayScore += Math.ceil((targetScore - displayScore) * dt * 8);
@@ -32,10 +40,11 @@ const HUD = (() => {
         }
     }
 
+    // Main draw loop for all HUD elements
     function draw(ctx, time, gameTimer, ship1, ship2) {
-        // === TOP BAR BACKGROUND ===
+        // === TOP BAR BACKGROUND === (Scaled for FullHD)
         ctx.fillStyle = 'rgba(0,0,0,0.6)';
-        ctx.fillRect(0, 0, CONFIG.SCREEN_W, 48);
+        ctx.fillRect(0, 0, CONFIG.SCREEN_W, 60);
 
         // === LIVES ===
         // P1 hearts
@@ -44,29 +53,34 @@ const HUD = (() => {
                 const filled = i < ship1.lives;
                 const blinking = ship1.invincibilityTime > 0 && filled;
                 if (blinking && Math.floor(time / 0.15) % 2 === 0) continue;
-                drawHeart(ctx, 20 + i * 28, 24, 10, filled, '#ff4466');
+                drawHeart(ctx, 30 + i * 34, 30, 12, filled, '#ff4466');
             }
             // Last life warning P1
             if (GameState && GameState.multiplayer && ship1.lives === 1 && !ship1.dead) {
-                const warnAlpha = 0.5 + Math.sin(time * 8) * 0.3;
-                drawText(ctx, 'Máš poslední život!', 20, 42, `rgba(255, 50, 50, ${warnAlpha})`, 10, 'left', true);
+                // Blinking effect logic similar to hearts
+                const blinkOn = Math.floor(time / 0.2) % 2 !== 0; // faster blink for text
+                if (blinkOn) {
+                    drawText(ctx, 'POSLEDNÍ ŽIVOT!', 30, 70, `rgba(255, 50, 50, 1.0)`, 14, 'left', true);
+                }
             }
         }
 
         // P2 hearts (if multiplayer)
         if (ship2 && !ship2.dead) {
-            const p2Start = 120;
-            drawText(ctx, 'P2', p2Start - 20, 28, 'rgba(255,200,100,0.7)', 10, 'left', true);
+            const p2Start = 150;
+            drawText(ctx, 'P2', p2Start - 25, 34, 'rgba(255,200,100,0.7)', 12, 'left', true);
             for (let i = 0; i < CONFIG.MAX_LIVES; i++) {
                 const filled = i < ship2.lives;
                 const blinking = ship2.invincibilityTime > 0 && filled;
                 if (blinking && Math.floor(time / 0.15) % 2 === 0) continue;
-                drawHeart(ctx, p2Start + i * 28, 24, 10, filled, '#ffaa44');
+                drawHeart(ctx, p2Start + i * 34, 30, 12, filled, '#ffaa44');
             }
             // Last life warning P2
-            if (ship2.lives === 1) {
-                const warnAlpha = 0.5 + Math.sin(time * 8) * 0.3;
-                drawText(ctx, 'Máš poslední život!', p2Start, 42, `rgba(255, 150, 50, ${warnAlpha})`, 10, 'left', true);
+            if (ship2.lives === 1 && !ship2.dead) {
+                const blinkOn = Math.floor(time / 0.2) % 2 !== 0;
+                if (blinkOn) {
+                    drawText(ctx, 'POSLEDNÍ ŽIVOT!', p2Start, 70, `rgba(255, 150, 50, 1.0)`, 14, 'left', true);
+                }
             }
         }
 
@@ -82,13 +96,58 @@ const HUD = (() => {
         if (isLow && Math.floor(time * 2) % 2 === 0) timerColor = '#ff3333';
         else if (isLow) timerColor = '#ff6666';
 
-        drawText(ctx, '⏱ ' + timerStr, timerX, 32, timerColor, 20, 'center', true);
+        drawText(ctx, '⏱ ' + timerStr, timerX, 38, timerColor, 24, 'center', true);
 
-        // === XP BAR + LEVEL ===
-        const barX = CONFIG.SCREEN_W / 2 + 80;
-        const barW = 150;
-        const barH = 14;
-        const barY = 18;
+        // === SCORE ===
+        drawText(ctx, '🏆 ' + displayScore.toLocaleString(), CONFIG.SCREEN_W - 30, 38, '#ffd700', 22, 'right', true);
+
+        // === CRYSTAL WALLETS (GREEN, PURPLE, YELLOW) ===
+        const drawWallet = (playerNum, startX, y) => {
+            const wallet = CrystalManager.getWallet(playerNum);
+            const size = 16;
+            const gap = 50;
+            
+            // 🟢 Green (Basic)
+            ctx.fillStyle = '#0f8';
+            ctx.beginPath();
+            ctx.arc(startX + 10, y - 5, 6, 0, Math.PI * 2);
+            ctx.fill();
+            drawText(ctx, wallet.basic.toString(), startX + 22, y, '#0f8', 14, 'left', true);
+            
+            // 🟣 Purple (Rare)
+            ctx.fillStyle = '#b5f';
+            ctx.beginPath();
+            ctx.arc(startX + gap + 10, y - 5, 6, 0, Math.PI * 2);
+            ctx.fill();
+            drawText(ctx, wallet.rare.toString(), startX + gap + 22, y, '#b5f', 14, 'left', true);
+            
+            // 🟡 Yellow (Special)
+            ctx.fillStyle = '#fd0';
+            ctx.beginPath();
+            ctx.arc(startX + gap * 2 + 10, y - 5, 6, 0, Math.PI * 2);
+            ctx.fill();
+            drawText(ctx, wallet.special.toString(), startX + gap * 2 + 22, y, '#fd0', 14, 'left', true);
+        };
+
+        const walletX1 = 20;
+        const walletY = 80;
+        // Wallet removed from HUD during gameplay - as requested by user
+        /*
+        drawText(ctx, 'P1 CRYSTALS:', walletX1, walletY - 20, 'rgba(255,255,255,0.4)', 10, 'left', false);
+        drawWallet(1, walletX1, walletY);
+
+        if (ship2 && !ship2.dead) {
+            const walletX2 = CONFIG.SCREEN_W - 180;
+            drawText(ctx, 'P2 CRYSTALS:', walletX2, walletY - 20, 'rgba(255,255,255,0.4)', 10, 'left', false);
+            drawWallet(2, walletX2, walletY);
+        }
+        */
+
+        // === XP BAR + LEVEL === (Scaled for FullHD)
+        const barX = CONFIG.SCREEN_W / 2 + 100;
+        const barW = 180;
+        const barH = 18;
+        const barY = 22;
         const xpPct = CrystalManager.xpCurrent / CrystalManager.xpThreshold;
 
         ctx.fillStyle = 'rgba(255,255,255,0.15)';
@@ -99,10 +158,7 @@ const HUD = (() => {
         ctx.lineWidth = 1;
         ctx.strokeRect(barX, barY, barW, barH);
 
-        drawText(ctx, '💎 Lv.' + CrystalManager.level, barX + barW + 8, barY + 12, '#e0ffe0', 12, 'left', true);
-
-        // === SCORE ===
-        drawText(ctx, '🏆 ' + displayScore.toLocaleString(), CONFIG.SCREEN_W - 20, 32, '#ffd700', 18, 'right', true);
+        drawText(ctx, '🛠️ Lv.' + CrystalManager.level, barX + barW + 10, barY + 15, '#e0ffe0', 14, 'left', true);
 
         // === ABILITY COOLDOWNS ===
         const drawAbilities = (shipNum, xStart, y) => {
@@ -110,8 +166,8 @@ const HUD = (() => {
             if (!abilitiesRef) return;
 
             const list = abilitiesRef.getAcquiredList();
-            const size = 32;
-            const gap = 8;
+            const size = 40;
+            const gap = 10;
 
             list.forEach((abil, i) => {
                 const ax = xStart + i * (size + gap);
@@ -155,10 +211,14 @@ const HUD = (() => {
                     ctx.lineTo(ax + size / 2, ay + size / 2);
                     ctx.fill();
 
-                    // Cooldown numeric text (optional)
-                    if (cdPct > 0.1) {
+                    // Výrazný text s odpočtem uprostřed ikony
+                    if (cdPct > 0) {
                         ctx.fillStyle = '#fff';
-                        ctx.font = 'bold 10px monospace';
+                        ctx.font = 'bold 20px sans-serif'; // Větší a čitelnější font
+                        // Přidáme obrys textu pro lepší čitelnost přes různé barvy pozadí
+                        ctx.strokeStyle = 'rgba(0,0,0,0.8)';
+                        ctx.lineWidth = 3;
+                        ctx.strokeText(Math.ceil(abil.remainingCooldown), ax + size / 2, ay + size / 2);
                         ctx.fillText(Math.ceil(abil.remainingCooldown), ax + size / 2, ay + size / 2);
                     }
                 } else {
@@ -172,12 +232,12 @@ const HUD = (() => {
             });
         };
 
-        drawAbilities(1, 20, 60);
+        drawAbilities(1, 30, 75);
         if (ship2 && !ship2.dead) {
             const abilitiesRef2 = typeof Abilities2 !== 'undefined' ? Abilities2 : null;
             const count2 = abilitiesRef2 ? abilitiesRef2.getAcquiredList().length : 0;
-            const xP2 = CONFIG.SCREEN_W - 20 - (count2 * 40);
-            drawAbilities(2, xP2, 60);
+            const xP2 = CONFIG.SCREEN_W - 30 - (count2 * 50);
+            drawAbilities(2, xP2, 75);
         }
 
         // === REVIVE PROGRESS TEXT ===
@@ -189,12 +249,12 @@ const HUD = (() => {
                     const pct = Math.floor(deadShip.reviveProgress * 100);
 
                     // Show "giving life" context if the other ship exists and can revive
-                    let label = `OŽIVOVÁNÍ ${pct}%`;
+                    let label = `${t('ui.hud.reviving')} ${pct}%`;
                     if (aliveShip && !aliveShip.dead && aliveShip.lives > 1) {
-                        label = `Darovat život ${pct}%`;
+                        label = `${t('ui.hud.give_life')} ${pct}%`;
                     }
 
-                    drawText(ctx, label, sx, sy, '#4f4', 12, 'center', true);
+                    drawText(ctx, label, sx, sy, '#4f4', 16, 'center', true);
                 }
             };
             drawReviveText(ship1, ship2);
@@ -202,14 +262,16 @@ const HUD = (() => {
         }
 
         // === DIFFICULTY + DEBUG ===
-        drawText(ctx, Difficulty.current.name + '  AST:' + AsteroidManager.count, 20, CONFIG.SCREEN_H - 10, 'rgba(255,255,255,0.4)', 10, 'left', false);
+        const phaseName = t(`phases.${Difficulty.current.id || 'warmup'}`);
+        drawText(ctx, phaseName + '  AST:' + AsteroidManager.count, 30, CONFIG.SCREEN_H - 15, 'rgba(255,255,255,0.4)', 14, 'left', false);
 
         // Multiplayer indicator
         if (GameState && GameState.multiplayer) {
-            drawText(ctx, '2P CO-OP', CONFIG.SCREEN_W - 20, CONFIG.SCREEN_H - 10, 'rgba(255,200,100,0.5)', 10, 'right', true);
+            drawText(ctx, t('ui.hud.coop_2p'), CONFIG.SCREEN_W - 30, CONFIG.SCREEN_H - 15, 'rgba(255,200,100,0.5)', 14, 'right', true);
         }
     }
 
+    // Draw a polygonal heart shape (filled or wireframe)
     function drawHeart(ctx, x, y, size, filled, color) {
         ctx.save();
         ctx.translate(x, y);
@@ -228,6 +290,7 @@ const HUD = (() => {
         ctx.restore();
     }
 
+    // Reset HUD values like animated score
     function reset() {
         displayScore = 0;
         targetScore = 0;

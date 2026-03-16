@@ -10,22 +10,57 @@
 <body>
     <canvas id="gameCanvas"></canvas>
 
-    <!-- Game modules (order matters — dependencies first) -->
+    <!-- Feedback Overlay -->
+    <div id="feedback-overlay">
+        <div id="feedback-card">
+            <h2>Zpětná vazba</h2>
+            <p>Děkuji za hraní! Budu moc rád za každou zprávu, nápad na vylepšení nebo nahlášení chyby.</p>
+            
+            <form action="https://formspree.io/f/xdawwwvd" method="POST" id="feedback-form">
+                <label for="fb-name" data-i18n="ui.feedback.name_label">Jméno:</label>
+                <input type="text" id="fb-name" name="name" placeholder="">
+
+                <label for="fb-email" data-i18n="ui.feedback.email_label">E-mail:</label>
+                <input type="email" id="fb-email" name="email" placeholder="">
+                
+                <label for="fb-msg">Zpráva:</label>
+                <textarea name="message" id="fb-msg" placeholder="Co máte na srdci?" required></textarea>
+                
+                <div class="feedback-btns">
+                    <button type="button" class="btn-cancel" onclick="Screens.hideFeedback()">Zrušit</button>
+                    <button type="submit" class="btn-submit">Odeslat</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Firebase SDK (Compat mode) -->
+    <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
+
+    <!-- Core systems -->
+    <script src="js/i18n.js"></script>
     <script src="js/config.js"></script>
-    <script src="js/audio.js"></script>
     <script src="js/input.js"></script>
-    <script src="js/camera.js"></script>
+    <script src="js/audio.js"></script>
+    
+    <!-- Particles & Camera -->
     <script src="js/particles.js"></script>
+    <script src="js/camera.js"></script>
+
+    <!-- Entities & Managers -->
     <script src="js/ship.js"></script>
     <script src="js/asteroid.js"></script>
     <script src="js/projectile.js"></script>
     <script src="js/crystal.js"></script>
     <script src="js/difficulty.js"></script>
-    <script src="js/upgrades.js"></script>
     <script src="js/abilities.js"></script>
-    <script src="js/hud.js"></script>
+    <script src="js/upgrades.js"></script>
     <script src="js/leaderboard.js"></script>
+
+    <!-- UI & Game -->
     <script src="js/screens.js"></script>
+    <script src="js/hud.js"></script>
     <script src="js/debug.js"></script>
     <script src="js/main.js"></script>
 </body>

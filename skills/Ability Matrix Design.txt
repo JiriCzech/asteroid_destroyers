@@ -1,0 +1,193 @@
+Ability Matrix Design
+
+Princip je jednoduchý:
+
+1️⃣ nejdřív definuješ typy gameplaye
+2️⃣ pak definuješ typy efektů
+3️⃣ jejich kombinací vznikají schopnosti
+
+To znamená:
+
+místo toho aby ses ptal:
+
+Jakou schopnost mám vymyslet?
+
+ptáš se:
+
+Jaké kombinace gameplaye ještě nemám?
+
+1️⃣ Gameplay osy
+
+Pro tvou hru bych definoval tyto gameplay styly:
+
+styl	co znamená
+Precision	přesné míření
+AOE	ničení velkých skupin
+Defense	přežití
+Mobility	pohyb
+Economy	sběr krystalů
+2️⃣ Typ efektu
+
+Pak přidáš typ mechaniky.
+
+Například:
+
+efekt	popis
+Projectile	střela
+Orbit	objekt kolem lodě
+Pulse	výbuch
+Beam	laser
+Drone	autonomní jednotka
+3️⃣ Ability Matrix
+
+Pak to spojíš do tabulky.
+
+	Projectile	Orbit	Pulse	Beam	Drone
+Precision	Railgun	Orbit Laser	Target Pulse	Beam	Sniper Drone
+AOE	Missile	Saw Blades	Shockwave	Wide Laser	Bomb Drone
+Defense	Shield Shot	Energy Shield	Repulse	Barrier Beam	Guard Drone
+Mobility	Dash Shot	Speed Ring	Boost Pulse	Warp Beam	Scout Drone
+Economy	Crystal Shot	Magnet Ring	Loot Pulse	Scan Beam	Collector Drone
+
+A najednou máš:
+
+👉 25 potenciálních abilities
+
+bez vymýšlení z hlavy.
+
+4️⃣ Výběr abilities pro tvou hru
+
+Z toho si vybereš třeba 8–10.
+
+Například:
+
+ability	gameplay
+Missiles	AOE
+Laser	Precision
+Drones	Support
+Shield	Defense
+Shockwave	Crowd control
+Magnet	Economy
+Gravity Well	Crowd control
+Railgun	Precision
+
+To je perfektní počet.
+
+5️⃣ Proč to funguje
+
+Bez matrixu často vznikne problém:
+
+hráč má třeba:
+
+laser
+
+silnější laser
+
+ještě silnější laser
+
+To je nuda.
+
+Matrix nutí designéra přemýšlet:
+
+Tohle je AOE ability, ale máme už mobility ability?
+
+6️⃣ Jak to použít na tvoji hru
+
+Uděláš si jednoduchou tabulku:
+
+Gameplay	Ability
+Defense	Shield
+Economy	Magnet
+AOE	Missiles
+Precision	Laser
+Support	Drones
+Crowd Control	Gravity Well
+Mobility	Dash
+
+A víš, že každá ability:
+
+👉 reprezentuje jiný styl hraní.
+
+7️⃣ Další trik – Ability Triangle
+
+Velmi silný design:
+
+abilities by měly patřit do 3 kategorií
+
+typ	efekt
+Safe	přežití
+Build	synergie
+Chaos	risk
+
+Například:
+
+SAFE
+Shield
+Magnet
+
+BUILD
+Drones
+Laser
+
+CHAOS
+Gravity Well
+Explosive missiles
+
+A přesně to jsi intuitivně navrhl.
+
+8️⃣ Proč to dělá hry zábavné
+
+Protože každé kolo:
+
+hráč může skončit s úplně jiným stylem.
+
+například:
+
+run 1
+
+Shield
+Drones
+Magnet
+
+→ defensive build
+
+run 2
+
+Laser
+Missiles
+Gravity Well
+
+→ chaos destruction build
+
+9️⃣ Tajemství dobrého rogue-lite designu
+
+Velmi důležité pravidlo:
+
+ability musí měnit způsob hraní
+
+ne jen čísla.
+
+Špatná ability:
+
++20 % damage
+
+Dobrá ability:
+
+Gravity Well
+→ asteroidy se přitahují k jednomu bodu
+
+10️⃣ Malý trik pro tvoji hru
+
+Protože máš asteroidy, můžeš využít fyziku.
+
+Například ability:
+
+Gravity Well
+
+vytvoří gravitační pole.
+
+přitahuje asteroidy
+
+může je srážet do sebe
+
+To je extrémně zábavná mechanika.

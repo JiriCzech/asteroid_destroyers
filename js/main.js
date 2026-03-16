@@ -1,6 +1,14 @@
-// =============================================================================
-// main.js — Game loop, state machine, multiplayer support, alternating level-up
-// =============================================================================
+// ════════════════════════════════
+// SYSTEM: Core System
+// FILE: js/main.js
+// RESPONSIBLE FOR:
+//   - Main game loop (update/draw) and state machine
+//   - Initialization of global systems and states
+//   - Delegating updates to entities (ships, asteroids, etc.)
+// DEPENDS ON: All other systems
+// EXPOSES TO: Window (GameState, getAliveShips, setGamePaused)
+// LAST MODIFIED: 2026-03-16
+// ════════════════════════════════
 
 const GameState = {
     multiplayer: false,
@@ -11,10 +19,24 @@ const GameState = {
 
     const canvas = document.getElementById('gameCanvas');
     const ctx = canvas.getContext('2d');
-    canvas.width = CONFIG.SCREEN_W;
-    canvas.height = CONFIG.SCREEN_H;
+    
+    // High-DPI (Retina) support with performance limit
+    function resizeCanvas() {
+        const dpr = window.devicePixelRatio || 1;
+        // Limit internal resolution to prevent stuttering on 4K screens
+        // Full HD (1920x1080) is our new baseline
+        const targetW = CONFIG.SCREEN_W;
+        const targetH = CONFIG.SCREEN_H;
+        
+        canvas.width = targetW * Math.min(dpr, 1.25); // Minimal High-DPI boost for sharpness, but not 2x
+        canvas.height = targetH * Math.min(dpr, 1.25);
+        
+        ctx.scale(Math.min(dpr, 1.25), Math.min(dpr, 1.25));
+        console.log(`[MAIN] Canvas initialized: ${canvas.width}x${canvas.height} (DPR: ${dpr})`);
+    }
 
-    console.log('[MAIN] Canvas initialized:', CONFIG.SCREEN_W, 'x', CONFIG.SCREEN_H);
+    resizeCanvas();
+    window.addEventListener('resize', resizeCanvas);
 
     // Game state
     let gameState = 'INTRO';
@@ -110,7 +132,20 @@ const GameState = {
         lastTimestamp = timestamp;
         totalTime += dt;
 
-        Input.update();
+        // Skip input processing if feedback form is open
+        const isFeedbackOpen = typeof Screens !== 'undefined' && Screens.isFeedbackVisible();
+        if (!isFeedbackOpen) {
+            Input.update();
+        }
+
+        // 🛠️ DEBUG MENU - TOP PRIORITY & ISOLATION
+        if (typeof DebugMenu !== 'undefined') {
+            DebugMenu.update();
+            if (DebugMenu.active) {
+                DebugMenu.draw(ctx);
+                return; // ⛔ STOP EVERYTHING ELSE
+            }
+        }
 
         ctx.fillStyle = '#000';
         ctx.fillRect(0, 0, CONFIG.SCREEN_W, CONFIG.SCREEN_H);
@@ -178,12 +213,9 @@ const GameState = {
                 break;
         }
         
-        // Debug Menu hooks (outside the switch to allow toggling in multiple states)
-        if (typeof DebugMenu !== 'undefined') {
-            DebugMenu.update();
-            DebugMenu.draw(ctx);
-        }
-
+        HUD.setScore(score);
+        HUD.update(dt);
+        
         Input.consumePressed();
     }
 
@@ -239,9 +271,9 @@ const GameState = {
         const result = Screens.updateCountdown(dt);
         if (result === 'done') {
             setState('PLAYING');
-            // Give brief invincibility after arrival
-            Ship.invincibilityTime = CONFIG.INVINCIBILITY_DURATION;
-            if (Ship2) Ship2.invincibilityTime = CONFIG.INVINCIBILITY_DURATION;
+            // Give longer invincibility after arrival (3.0 seconds instead of config default)
+            Ship.invincibilityTime = 3.0;
+            if (Ship2) Ship2.invincibilityTime = 3.0;
         }
     }
 
@@ -322,8 +354,15 @@ const GameState = {
         const target = getCameraTarget();
         Camera.update(dt, target.x, target.y);
 
+        // Check for Mini-events
+        if (Difficulty.updateEvents(dt)) {
+            AsteroidManager.triggerEvent(difficulty);
+        }
+
         // Asteroids (check collision with all ships)
-        const asteroidResult = AsteroidManager.update(dt, difficulty);
+        const asteroidResult = AsteroidManager.update(dt, difficulty) || { score: 0, status: '' };
+        score += (asteroidResult.score || 0);
+        const asteroidStatus = asteroidResult.status || '';
         // Also check P2 collisions
         if (Ship2 && !Ship2.dead) {
             for (let i = AsteroidManager.asteroids.length - 1; i >= 0; i--) {
@@ -342,7 +381,14 @@ const GameState = {
                         hit = (dx * dx + dy * dy) < (ast.radius + 10) * (ast.radius + 10);
                     }
                     if (hit) {
-                        Ship2.takeDamage(ast.vx, ast.vy);
+                        if (ast.type === 'comet' && typeof Abilities2 !== 'undefined' && Abilities2 && Abilities2.shieldActive) {
+                            Abilities2.breakShield();
+                            continue; // Comet passes through unchanged
+                        }
+                        const isGameOver = Ship2.takeDamage(ast.vx, ast.vy);
+                        if (isGameOver && !Ship.dead) {
+                            // P2 died but P1 is alive - handled by general allDead check later
+                        }
                     }
                 }
             }
@@ -363,7 +409,7 @@ const GameState = {
             const s2Off = (s2x < -margin || s2x > CONFIG.SCREEN_W + margin || s2y < -margin || s2y > CONFIG.SCREEN_H + margin);
 
             if (s1Off && s2Off) {
-                defeatText = 'VŠECHNY LODĚ ZTRACENY';
+                defeatText = t('messages.all_ships_lost');
                 endGameTimer = 3.0;
                 setState('DEFEAT_ANIM');
                 return;
@@ -372,9 +418,9 @@ const GameState = {
             lostShipsTimer = 0;
         }
 
-        if (allDead || asteroidResult === 'GAME_OVER') {
+        if (allDead || asteroidStatus === 'GAME_OVER') {
             if (allDead || (Ship.dead && !Ship2)) {
-                defeatText = GameState.multiplayer ? 'VŠICHNI ZNIČENI' : 'ZNIČEN';
+                defeatText = GameState.multiplayer ? t('messages.everyone_destroyed') : t('messages.destroyed');
                 endGameTimer = 3.0;
                 setState('DEFEAT_ANIM');
                 return;
@@ -382,7 +428,7 @@ const GameState = {
         }
 
         // Projectiles
-        const projScore = ProjectileManager.update(dt, gameState);
+        const projScore = ProjectileManager.update(dt, gameState) || 0;
         score += projScore;
 
         // P2 auto-fire (now empty because it's in ProjectileManager.update, but kept for signature)
@@ -392,34 +438,27 @@ const GameState = {
 
         // Crystals — collect for both ships
         const crystalResult = CrystalManager.update(dt, totalTime);
-        score += crystalResult.collected * CONFIG.SCORE_CRYSTAL;
-
-        if (crystalResult.teamUpgradeTriggered) {
-            score += 100;
-            // Both players get level up sequence
-            levelUpQueue = [1];
-            if (GameState.multiplayer) levelUpQueue.push(2);
-            
-            const firstPlayer = levelUpQueue.shift();
-            Screens.showUpgradeScreen(firstPlayer);
-            setState('UPGRADE_SCREEN');
-            console.log('[MAIN] Comet crystal -> Level Up sequence for all players.');
-            return;
-        }
-
+        score += (crystalResult.collected || 0) * CONFIG.SCORE_CRYSTAL;
         if (crystalResult.leveledUp) {
             score += CrystalManager.level * 20;
             
             if (GameState.multiplayer) {
-                levelUpQueue = [1, 2];
-                const firstPlayer = levelUpQueue.shift();
-                Screens.showUpgradeScreen(firstPlayer);
-                setState('UPGRADE_SCREEN');
-                console.log('[MAIN] Level up! Player ' + firstPlayer + ' choosing first.');
+                levelUpQueue = [];
+                if (!Ship.dead) levelUpQueue.push(1);
+                if (!Ship2.dead) levelUpQueue.push(2);
+                
+                if (levelUpQueue.length > 0) {
+                    const firstPlayer = levelUpQueue.shift();
+                    Screens.showUpgradeScreen(firstPlayer);
+                    setState('UPGRADE_SCREEN');
+                    console.log('[MAIN] Level up! Player ' + firstPlayer + ' choosing first.');
+                }
             } else {
-                Screens.showUpgradeScreen(1);
-                setState('UPGRADE_SCREEN');
-                console.log('[MAIN] Level up! Player 1 choosing.');
+                if (!Ship.dead) {
+                    Screens.showUpgradeScreen(1);
+                    setState('UPGRADE_SCREEN');
+                    console.log('[MAIN] Level up! Player 1 choosing.');
+                }
             }
             return;
         }
@@ -427,13 +466,13 @@ const GameState = {
         // P1 abilities
         if (Abilities) {
             const res = Abilities.update(dt);
-            score += res.scoreGained;
+            score += (res.scoreGained || 0);
             // Note: timeWarpFactor is internal to Abilities for now, 
             // but if we want it global we can apply it here.
         }
         if (Ship2 && !Ship2.dead && Abilities2) {
             const res2 = Abilities2.update(dt);
-            score += res2.scoreGained;
+            score += (res2.scoreGained || 0);
         }
 
         Particles.update(dt);
@@ -476,9 +515,9 @@ const GameState = {
         if (Ship2) Ship2.draw(ctx, totalTime);
 
         // Draw abilities
-        if (Abilities) Abilities.draw(ctx);
+        if (Abilities) Abilities.draw(ctx, totalTime);
         if (Ship2 && !Ship2.dead && Abilities2) {
-            Abilities2.draw(ctx);
+            Abilities2.draw(ctx, totalTime);
         }
 
         Particles.draw(ctx);
@@ -492,26 +531,29 @@ const GameState = {
             const cy = CONFIG.SCREEN_H / 2;
             
             // Header
-            Screens.drawOutlinedText(ctx, 'PAUZA', CONFIG.SCREEN_W / 2, cy - 60, '#fff', 42, 'center', true);
+            Screens.drawOutlinedText(ctx, t('menu.pause.title'), CONFIG.SCREEN_W / 2, cy - 130, '#fff', 54, 'center', true);
+
+            // Draw abilities for each player
+            Screens.drawPauseAbilities(ctx, Ship, Abilities, Upgrades, Ship2, Abilities2, Upgrades2, GameState.multiplayer);
             
             // Options
-            const options = ['POKRAČOVAT', 'ZPĚT DO MENU'];
+            const options = [t('menu.pause.resume'), t('menu.pause.back_to_menu')];
             options.forEach((opt, idx) => {
-                const optY = cy + 20 + idx * 55;
+                const optY = cy + 220 + idx * 70;
                 const isSelected = (idx === pauseSelected);
                 
                 if (isSelected) {
-                    Screens.drawOutlinedText(ctx, opt, CONFIG.SCREEN_W / 2, optY, '#fff', 28, 'center', true);
+                    Screens.drawOutlinedText(ctx, opt, CONFIG.SCREEN_W / 2, optY, '#fff', 36, 'center', true);
                     
                     // White ship cursors on sides
-                    const cursorX = 140;
+                    const cursorX = 220;
                     Screens.drawMenuShipCursor(ctx, CONFIG.SCREEN_W / 2 - cursorX, optY - 8, totalTime, '#fff');
                     ctx.save();
                     ctx.scale(-1, 1);
                     Screens.drawMenuShipCursor(ctx, -(CONFIG.SCREEN_W / 2 + cursorX), optY - 8, totalTime, '#fff');
                     ctx.restore();
                 } else {
-                    Screens.drawOutlinedText(ctx, opt, CONFIG.SCREEN_W / 2, optY, 'rgba(255,255,255,0.5)', 24, 'center', false);
+                    Screens.drawOutlinedText(ctx, opt, CONFIG.SCREEN_W / 2, optY, 'rgba(255,255,255,0.5)', 30, 'center', false);
                 }
             });
         }
@@ -540,15 +582,16 @@ const GameState = {
 
         // Big VICTORY text
         ctx.textAlign = 'center';
-        ctx.font = 'bold 80px "Courier New", monospace';
+        ctx.font = 'bold 100px "Courier New", monospace';
         ctx.strokeStyle = '#000';
-        ctx.lineWidth = 8;
-        ctx.strokeText('VÍTĚZSTVÍ!', CONFIG.SCREEN_W / 2, CONFIG.SCREEN_H / 2);
+        ctx.lineWidth = 10;
+        const vicTxt = t('messages.victory');
+        ctx.strokeText(vicTxt, CONFIG.SCREEN_W / 2, CONFIG.SCREEN_H / 2);
         ctx.fillStyle = '#ff0';
-        ctx.fillText('VÍTĚZSTVÍ!', CONFIG.SCREEN_W / 2, CONFIG.SCREEN_H / 2);
+        ctx.fillText(vicTxt, CONFIG.SCREEN_W / 2, CONFIG.SCREEN_H / 2);
 
         if (endGameTimer <= 0) {
-            Screens.showGameOver(score, gameTimer, CrystalManager.level);
+            Screens.showGameOver(score, gameTimer, CrystalManager.level, GameState.multiplayer);
             setState('GAME_OVER');
         }
     }
@@ -559,17 +602,17 @@ const GameState = {
         Particles.update(dt);
 
         ctx.textAlign = 'center';
-        ctx.font = 'bold 60px "Courier New", monospace';
+        ctx.font = 'bold 75px "Courier New", monospace';
         ctx.strokeStyle = '#000';
-        ctx.lineWidth = 8;
-
-        const txt = defeatText || (GameState.multiplayer ? 'VŠICHNI ZNIČENI' : 'ZNIČEN');
+        ctx.lineWidth = 10;
+        
+        const txt = defeatText || (GameState.multiplayer ? t('messages.everyone_destroyed') : t('messages.destroyed'));
         ctx.strokeText(txt, CONFIG.SCREEN_W / 2, CONFIG.SCREEN_H / 2);
         ctx.fillStyle = '#f33';
         ctx.fillText(txt, CONFIG.SCREEN_W / 2, CONFIG.SCREEN_H / 2);
 
         if (endGameTimer <= 0) {
-            Screens.showGameOver(score, gameTimer, CrystalManager.level);
+            Screens.showGameOver(score, gameTimer, CrystalManager.level, GameState.multiplayer);
             setState('GAME_OVER');
         }
     }
@@ -595,7 +638,7 @@ const GameState = {
         const result = Screens.updateGameOver();
         if (result && result.action === 'leaderboard') {
             const nick = Screens.goNick ? Screens.goNick.join('') : 'AAA';
-            Screens.showLeaderboard(nick, Screens.goScore || score);
+            Screens.showLeaderboard(nick, Screens.goScore || score, GameState.multiplayer);
             setState('LEADERBOARD');
         }
     }
@@ -614,20 +657,21 @@ const GameState = {
     console.log('[MAIN] ═══════════════════════════════════════');
 
     // Global helpers for DebugMenu
-    window.setGameTimer = (t) => { gameTimer = t; console.log('[DEBUG] Jumped to time:', t); };
-    window.setGamePaused = (p) => { paused = p; console.log('[DEBUG] Game paused:', p); };
-    window.getGamePaused = () => paused;
-    window.getAllShips = () => {
-        const list = [Ship];
-        if (Ship2) list.push(Ship2);
-        return list;
-    };
     window.getAliveShips = () => {
         const list = [];
         if (Ship && !Ship.dead) list.push(Ship);
-        if (Ship2 && !Ship2.dead) list.push(Ship2);
+        if (typeof Ship2 !== 'undefined' && Ship2 && !Ship2.dead) list.push(Ship2);
         return list;
     };
 
-    requestAnimationFrame(gameLoop);
+    // Robust interface for DebugMenu
+    window.setGamePaused = (p) => { paused = p; console.log('[DEBUG] Game paused:', p); };
+    window.getGamePaused = () => paused;
+    window.setGameTimer = (t) => { gameTimer = t; console.log('[DEBUG] Jumped to time:', t); };
+    window.getGameState = () => gameState;
+
+    // Wait for i18n to be ready before starting the game loop
+    i18n.init().then(() => {
+        requestAnimationFrame(gameLoop);
+    });
 })();

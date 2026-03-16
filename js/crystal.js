@@ -9,40 +9,46 @@ const CrystalManager = (() => {
     let xpCurrent = 0;
     let level = 1;
     let xpThreshold = CONFIG.XP_BASE_THRESHOLD;
-    let wallet = 0; // Shared crystal currency
-    let totalUpgradesPurchased = 0; // Globální – každý nákup zvýší cenu u všech
+    
+    // Wallets now track three types of crystals separately
+    let wallets = { 
+        1: { basic: 0, rare: 0, special: 0 }, 
+        2: { basic: 0, rare: 0, special: 0 } 
+    };
 
     function nextThreshold(lvl) {
         return xpThreshold + lvl + 2;
     }
 
-    function addCrystals(amount) {
-        wallet += amount;
+    function addCrystals(type, amount, playerNum = 1) {
+        if (!wallets[playerNum]) return;
+        // Normalize type
+        const t = type;
+        if (wallets[playerNum][t] !== undefined) {
+             wallets[playerNum][t] += amount;
+        } else {
+             wallets[playerNum].basic += amount;
+        }
     }
 
-    function spendCrystals(amount) {
-        if (wallet >= amount) {
-            wallet -= amount;
+    function spendCrystals(type, amount, playerNum = 1) {
+        if (!wallets[playerNum]) return false;
+        const t = type || 'basic';
+        if (wallets[playerNum][t] >= amount) {
+            wallets[playerNum][t] -= amount;
             return true;
         }
         return false;
     }
 
-    // Cena dalšího nákupu – první = 1 krystal, pak roste u všech položek
-    function getNextUpgradeCost() {
-        const n = totalUpgradesPurchased;
-        if (n === 0) return 1;
-        return 1 + n + Math.floor(n * n / 3); // 1, 2, 4, 6, 9, 12, 16, 20, 25...
-    }
-
-    function incrementUpgradeCount() {
-        totalUpgradesPurchased++;
+    function getWallet(playerNum = 1) {
+        return wallets[playerNum] || { basic: 0, rare: 0, special: 0 };
     }
 
     function spawn(wx, wy, vx, vy, type) {
         const isRare = type === 'rare';
-        const isTeam = type === 'team_upgrade';
-        const size = isTeam ? 16 : (isRare ? 12 : 9);
+        const isSpecial = type === 'special';
+        const size = isSpecial ? 20 : (isRare ? 15 : 12);
         
         crystals.push({
             worldX: wx,
@@ -62,7 +68,6 @@ const CrystalManager = (() => {
     function update(dt, time) {
         let collected = 0;
         let leveledUp = false;
-        let teamUpgradeTriggered = false;
 
         for (let i = crystals.length - 1; i >= 0; i--) {
             const c = crystals[i];
@@ -83,12 +88,21 @@ const CrystalManager = (() => {
                 c.collectTimer -= dt;
                 if (c.collectTimer <= 0) {
                     c.collectible = true;
+                } else {
+                    const ships = (typeof getAliveShips === 'function') ? getAliveShips() : (typeof Ship !== 'undefined' && Ship ? [Ship] : []);
+                    for (const s of ships) {
+                        const dx2 = s.worldX - c.worldX, dy2 = s.worldY - c.worldY;
+                        if (dx2 * dx2 + dy2 * dy2 < 40 * 40) { 
+                            c.collectible = true;
+                            c.collectTimer = 0;
+                            break;
+                        }
+                    }
                 }
             }
 
             if (c.collectible) {
-                // Find nearest alive ship
-                const ships = (typeof getAliveShips === 'function') ? getAliveShips() : [Ship];
+                const ships = (typeof getAliveShips === 'function') ? getAliveShips() : (typeof Ship !== 'undefined' && Ship ? [Ship] : []);
                 let nearestShip = null, nearestDist = Infinity;
                 ships.forEach(s => {
                     const dx2 = s.worldX - c.worldX, dy2 = s.worldY - c.worldY;
@@ -101,7 +115,6 @@ const CrystalManager = (() => {
                     const dy = nearestShip.worldY - c.worldY;
                     const dist = nearestDist;
 
-                    // Magnet attraction
                     const magnetR = nearestShip.stats.magnetRadius + (nearestShip.stats.magnetBonus || 0);
                     if (magnetR > 0 && dist < magnetR && dist > 0) {
                         const pull = 350 * (1 - dist / magnetR);
@@ -109,34 +122,29 @@ const CrystalManager = (() => {
                         c.worldY += (dy / dist) * pull * dt;
                     }
 
-                    // Collect
-                    if (dist < 30) {
+                    if (dist < 45) {
                         crystals.splice(i, 1);
                         
-                        if (c.type === 'team_upgrade') {
-                            // Specialized global team reward! 
-                            Audio.levelUp(); // Better sound for this
-                            Particles.flash([255, 215, 0], 0.5);
-                            teamUpgradeTriggered = true;
-                            addCrystals(50); // Bonus money for team crystal
-                        } else {
-                            collected++;
-                            const xpGain = c.type === 'rare' ? (CONFIG.XP_RARE || 5) : 1;
-                            xpCurrent += xpGain;
-                            addCrystals(xpGain); // Every XP point is also 1 Crystal Currency
-                            
-                            Audio.crystalCollect();
-                            const sparkleColor = c.type === 'rare' ? [180, 80, 255] : [0, 255, 200];
-                            Particles.createSparkle(c.worldX, c.worldY, 20, sparkleColor);
-                        }
+                        collected++;
+                        let xpGain = 1;
+                        if (c.type === 'rare') xpGain = 3;
+                        if (c.type === 'special') xpGain = 20; // High XP boost
+                        
+                        xpCurrent += xpGain;
+                        
+                        // All crystals go to the collector
+                        addCrystals(c.type, 1, nearestShip.id || 1);
+                        
+                        Audio.crystalCollect();
+                        const sparkleColor = c.type === 'rare' ? [180, 80, 255] : (c.type === 'special' ? [255, 140, 30] : [0, 255, 200]);
+                        Particles.createSparkle(c.worldX, c.worldY, 20, sparkleColor);
 
-                        // Explosion from magnet
-                        if (nearestShip.stats.magnetExplosion > 0) {
-                            const expLevel = nearestShip.stats.magnetExplosion;
-                            const radius = expLevel === 1 ? 120 : 250;
-                            const damage = expLevel === 1 ? 1 : 2;
-                            Particles.createExplosion(c.worldX, c.worldY, 30 * expLevel,
-                                [150, 80, 255], [200, 150, 255], [2, 5], [radius / 2, radius], 0.4);
+                        // Magnetic Burst (Luck Lvl 5)
+                        if (nearestShip.stats.magneticBurst && (c.type === 'rare' || c.type === 'special')) {
+                            const radius = 180;
+                            const damage = 2;
+                            Particles.createExplosion(c.worldX, c.worldY, 40,
+                                [0, 255, 130], [100, 255, 200], [2, 5], [80, radius], 0.4);
 
                             for (let j = AsteroidManager.asteroids.length - 1; j >= 0; j--) {
                                 const ast = AsteroidManager.asteroids[j];
@@ -161,8 +169,27 @@ const CrystalManager = (() => {
                 }
             }
 
-            // Remove crystals too far from all ships
-            const ships = (typeof getAliveShips === 'function') ? getAliveShips() : [Ship];
+            let destroyedByComet = false;
+            if (typeof AsteroidManager !== 'undefined') {
+                for (let j = 0; j < AsteroidManager.asteroids.length; j++) {
+                    const ast = AsteroidManager.asteroids[j];
+                    if (ast.type === 'comet') {
+                        const dx2 = c.worldX - ast.worldX;
+                        const dy2 = c.worldY - ast.worldY;
+                        if (dx2 * dx2 + dy2 * dy2 < ast.radius * ast.radius) {
+                            destroyedByComet = true;
+                            Particles.createExplosion(c.worldX, c.worldY, 5, [180, 180, 180], [100, 100, 100], [0.5, 1.5], [10, 30], 0.3);
+                            break;
+                        }
+                    }
+                }
+            }
+            if (destroyedByComet) {
+                crystals.splice(i, 1);
+                continue;
+            }
+
+            const ships = (typeof getAliveShips === 'function') ? getAliveShips() : (typeof Ship !== 'undefined' && Ship ? [Ship] : []);
             let closestShipDist = Infinity;
             ships.forEach(s => {
                 const dx2 = c.worldX - s.worldX, dy2 = c.worldY - s.worldY;
@@ -174,7 +201,7 @@ const CrystalManager = (() => {
             }
         }
 
-        return { collected, leveledUp, teamUpgradeTriggered };
+        return { collected, leveledUp };
     }
 
     function draw(ctx, time) {
@@ -185,26 +212,21 @@ const CrystalManager = (() => {
 
             const pulse = Math.sin(time * 5 + c.pulse * 2) * 0.2 + 0.8;
             const isRare = c.type === 'rare';
-            const isTeam = c.type === 'team_upgrade';
+            const isSpecial = c.type === 'special';
             
             let colorMain = isRare ? `180, 80, 255` : `0, 255, 180`;
             let colorBright = isRare ? `220, 150, 255` : `150, 255, 230`;
             
-            if (isTeam) {
-                // Rainbow/Golden shift for team upgrades
-                const hue = (time * 100) % 360;
-                colorMain = `255, 215, 0`; // Gold base
-                colorBright = `hsla(${hue}, 100%, 70%, 1)`;
+            if (isSpecial) {
+                colorMain = `255, 140, 30`;     // Orange
+                colorBright = `255, 200, 80`;   // Bright Orange
             }
 
             ctx.save();
             ctx.translate(sx, sy);
             ctx.rotate(c.angle);
 
-            // Layered Glow
             ctx.globalCompositeOperation = 'lighter';
-            
-            // Outer soft glow
             const grad = ctx.createRadialGradient(0, 0, 0, 0, 0, c.size * 3 * pulse);
             grad.addColorStop(0, `rgba(${colorMain}, 0.4)`);
             grad.addColorStop(1, `rgba(${colorMain}, 0)`);
@@ -213,13 +235,11 @@ const CrystalManager = (() => {
             ctx.arc(0, 0, c.size * 3 * pulse, 0, Math.PI * 2);
             ctx.fill();
 
-            // Inner core glow
             ctx.fillStyle = `rgba(${colorBright}, ${0.6 * pulse})`;
             ctx.beginPath();
             drawDiamond(ctx, c.size * 1.5 * pulse);
             ctx.fill();
 
-            // Main diamond shape
             ctx.globalCompositeOperation = 'source-over';
             const alpha = c.collectible ? 0.9 : 0.4;
             ctx.fillStyle = `rgba(${colorMain}, ${alpha})`;
@@ -227,28 +247,29 @@ const CrystalManager = (() => {
             drawDiamond(ctx, c.size);
             ctx.fill();
 
-            // Sharp edge highlight
             ctx.strokeStyle = `rgba(${colorBright}, 0.9)`;
             ctx.lineWidth = 1.5;
             ctx.stroke();
 
-            // Inner vertical glint
-            ctx.strokeStyle = `rgba(255, 255, 255, ${0.4 * alpha})`;
-            ctx.lineWidth = 1;
-            ctx.beginPath();
-            ctx.moveTo(0, -c.size * 0.7);
-            ctx.lineTo(0, c.size * 0.7);
-            ctx.stroke();
+            if (!isRare && !isSpecial) {
+                ctx.strokeStyle = `rgba(255, 255, 255, ${0.4 * alpha})`;
+                ctx.lineWidth = 1;
+                ctx.beginPath();
+                ctx.moveTo(0, -c.size * 0.7);
+                ctx.lineTo(0, c.size * 0.7);
+                ctx.stroke();
+            }
 
             ctx.restore();
         });
     }
 
     function drawDiamond(ctx, size) {
-        ctx.moveTo(0, -size * 1.4); // Top
-        ctx.lineTo(size * 0.7, 0);  // Right
-        ctx.lineTo(0, size * 1.4);  // Bottom
-        ctx.lineTo(-size * 0.7, 0); // Left
+        ctx.beginPath();
+        ctx.moveTo(0, -size * 1.4); 
+        ctx.lineTo(size * 0.7, 0);  
+        ctx.lineTo(0, size * 1.4);  
+        ctx.lineTo(-size * 0.7, 0); 
         ctx.closePath();
     }
 
@@ -256,10 +277,12 @@ const CrystalManager = (() => {
         crystals.length = 0;
         xpCurrent = 0;
         level = 1;
-        wallet = 0;
-        totalUpgradesPurchased = 0;
+        wallets = { 
+            1: { basic: 0, rare: 0, special: 0 }, 
+            2: { basic: 0, rare: 0, special: 0 } 
+        };
         xpThreshold = CONFIG.XP_BASE_THRESHOLD;
-        console.log('[CRYSTAL] Reset: level=1, wallet=0, threshold=' + xpThreshold);
+        console.log('[CRYSTAL] Reset: level=1, wallets reset');
     }
 
     function setLevel(lvl) {
@@ -267,27 +290,68 @@ const CrystalManager = (() => {
         xpCurrent = 0;
         xpThreshold = CONFIG.XP_BASE_THRESHOLD;
         for (let i = 1; i < level; i++) {
-            xpThreshold = nextThreshold(i + 1);
+            xpThreshold = nextThreshold(i);
         }
-        console.log('[CRYSTAL] SetLevel debug:', lvl, 'New threshold:', xpThreshold);
+    }
+
+    function drawCrystalIcon(ctx, x, y, size, type, time) {
+        const pulse = Math.sin(time * 5) * 0.1 + 0.9;
+        const isRare = type === 'rare';
+        const isSpecial = type === 'special';
+        
+        let colorMain = isRare ? `180, 80, 255` : `0, 255, 180`;
+        let colorBright = isRare ? `220, 150, 255` : `150, 255, 230`;
+        
+        if (isSpecial) {
+            colorMain = `255, 140, 30`; 
+            colorBright = `255, 200, 80`;
+        }
+
+        ctx.save();
+        ctx.translate(x, y);
+        
+        ctx.globalCompositeOperation = 'lighter';
+        const grad = ctx.createRadialGradient(0, 0, 0, 0, 0, size * 2.5 * pulse);
+        grad.addColorStop(0, `rgba(${colorMain}, 0.3)`);
+        grad.addColorStop(1, `rgba(${colorMain}, 0)`);
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(0, 0, size * 2.5 * pulse, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = `rgba(${colorBright}, 0.7)`;
+        ctx.beginPath();
+        drawDiamond(ctx, size * 1.2 * pulse);
+        ctx.fill();
+
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.fillStyle = `rgba(${colorMain}, 0.9)`;
+        ctx.beginPath();
+        drawDiamond(ctx, size);
+        ctx.fill();
+
+        ctx.strokeStyle = `rgba(${colorBright}, 1.0)`;
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+
+        ctx.restore();
     }
 
     return {
         crystals,
-        spawn,
         update,
         draw,
         reset,
-        setLevel,
+        spawn: spawn,
         addCrystals,
         spendCrystals,
-        getNextUpgradeCost,
-        incrementUpgradeCount,
-        get xpCurrent() { return xpCurrent; },
-        get xpThreshold() { return xpThreshold; },
+        getWallet,
+        setLevel,
+        drawCrystalIcon,
+        get count() { return crystals.length; },
         get level() { return level; },
-        get wallet() { return wallet; },
-        get totalUpgradesPurchased() { return totalUpgradesPurchased; },
+        get xpCurrent() { return xpCurrent; },
+        get xpThreshold() { return xpThreshold; }
     };
 })();
 

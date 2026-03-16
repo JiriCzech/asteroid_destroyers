@@ -1,69 +1,146 @@
-// =============================================================================
-// leaderboard.js — localStorage JSON persistence, top 10
-// =============================================================================
+// ════════════════════════════════
+// SYSTEM: Leaderboard System
+// FILE: js/leaderboard.js
+// RESPONSIBLE FOR:
+//   - Storing high scores
+//   - Loading high scores from LocalStorage
+// DEPENDS ON: None
+// EXPOSES TO: All systems (Leaderboard object)
+// LAST MODIFIED: 2026-03-16
+// ════════════════════════════════
 
 const Leaderboard = (() => {
-    const STORAGE_KEY = 'raketka_scores';
+    // --- FIREBASE CONFIGURATION ---
+    const firebaseConfig = {
+        apiKey: "AIzaSyCqSBNzVyjcBl9jX3QtRqIrq_ywTuRj7mE",
+        authDomain: "asteroiddestroyers-8f010.firebaseapp.com",
+        projectId: "asteroiddestroyers-8f010",
+        storageBucket: "asteroiddestroyers-8f010.firebasestorage.app",
+        messagingSenderId: "145608633531",
+        appId: "1:145608633531:web:a78533789625acbdf1cd9e",
+        measurementId: "G-0T9QY69WZ1"
+    };
 
-    function load() {
-        try {
-            const data = localStorage.getItem(STORAGE_KEY);
-            if (data) {
-                const parsed = JSON.parse(data);
-                console.log('[LEADERBOARD] Loaded', parsed.length, 'scores from localStorage');
-                return parsed;
-            }
-        } catch (e) {
-            console.warn('[LEADERBOARD] Error loading scores:', e.message);
-        }
-        return [];
+    // Initialize Firebase
+    let db = null;
+    try {
+        firebase.initializeApp(firebaseConfig);
+        db = firebase.firestore();
+        console.log('[LEADERBOARD] Firebase initialized');
+    } catch (e) {
+        console.error('[LEADERBOARD] Failed to initialize Firebase:', e);
     }
 
-    function save(entry) {
-        const scores = load();
-        scores.push({
+    const STORAGE_KEY_SP = 'raketka_scores';
+    const STORAGE_KEY_MP = 'raketka_scores_mp';
+
+    // Local cache for immediate UI responsiveness
+    let cacheSP = [];
+    let cacheMP = [];
+
+    // Load initial data from localStorage (fallback) and Firestore (async)
+    function init() {
+        cacheSP = loadFromLocal(false);
+        cacheMP = loadFromLocal(true);
+        refreshFromCloud();
+    }
+
+    function loadFromLocal(isMP) {
+        try {
+            const key = isMP ? STORAGE_KEY_MP : STORAGE_KEY_SP;
+            const data = localStorage.getItem(key);
+            return data ? JSON.parse(data) : [];
+        } catch (e) {
+            return [];
+        }
+    }
+
+    async function refreshFromCloud() {
+        if (!db) return;
+        try {
+            // Fetch SP
+            const spSnap = await db.collection('scores_sp').orderBy('score', 'desc').limit(10).get();
+            cacheSP = spSnap.docs.map(doc => doc.data());
+            localStorage.setItem(STORAGE_KEY_SP, JSON.stringify(cacheSP));
+
+            // Fetch MP
+            const mpSnap = await db.collection('scores_mp').orderBy('score', 'desc').limit(10).get();
+            cacheMP = mpSnap.docs.map(doc => doc.data());
+            localStorage.setItem(STORAGE_KEY_MP, JSON.stringify(cacheMP));
+
+            console.log('[LEADERBOARD] Cache updated from cloud');
+        } catch (e) {
+            console.warn('[LEADERBOARD] Cloud fetch failed, using local data:', e.message);
+        }
+    }
+
+    // Load the list of saved scores from cache
+    function load(isMP = false) {
+        return isMP ? cacheMP : cacheSP;
+    }
+
+    // Save a new score entry
+    function save(entry, isMP = false) {
+        const scores = load(isMP);
+        const newEntry = {
             nick: entry.nick,
             score: entry.score,
             time: entry.time,
             level: entry.level,
-            shipColor: entry.shipColor,
+            shipColor: entry.shipColor || 1,
             date: new Date().toISOString(),
-        });
+        };
+
+        // 1. Update local cache
+        scores.push(newEntry);
         scores.sort((a, b) => b.score - a.score);
-        // Keep top 100
         if (scores.length > 100) scores.length = 100;
+
+        // 2. Save to localStorage (fallback)
         try {
-            localStorage.setItem(STORAGE_KEY, JSON.stringify(scores));
-            console.log('[LEADERBOARD] Saved score:', entry.nick, entry.score,
-                '| Total entries:', scores.length);
-        } catch (e) {
-            console.warn('[LEADERBOARD] Error saving:', e.message);
+            const key = isMP ? STORAGE_KEY_MP : STORAGE_KEY_SP;
+            localStorage.setItem(key, JSON.stringify(isMP ? cacheMP : cacheSP));
+        } catch (e) {}
+
+        // 3. Save to Cloud
+        if (db) {
+            const collection = isMP ? 'scores_mp' : 'scores_sp';
+            db.collection(collection).add(newEntry)
+                .then(() => console.log('[LEADERBOARD] Score saved to cloud'))
+                .catch(e => console.warn('[LEADERBOARD] Cloud save failed:', e.message));
         }
+
         return scores;
     }
 
-    function getTop10() {
-        const scores = load();
-        return scores.slice(0, 10);
+    // Get the top 10 highest scores
+    function getTop10(isMP = false) {
+        return load(isMP).slice(0, 10);
     }
 
-    function getBestScore() {
-        const scores = load();
+    // Get the number 1 highest score
+    function getBestScore(isMP = false) {
+        const scores = load(isMP);
         return scores.length > 0 ? scores[0].score : 0;
     }
 
-    function getBestEntry() {
-        const scores = load();
+    // Get the full entry details for the number 1 highest score
+    function getBestEntry(isMP = false) {
+        const scores = load(isMP);
         return scores.length > 0 ? scores[0] : null;
     }
 
-    function findRank(score) {
-        const scores = load();
+    // Determine where a new score would place on the leaderboard
+    function findRank(score, isMP = false) {
+        const scores = load(isMP);
         for (let i = 0; i < scores.length; i++) {
             if (score >= scores[i].score) return i + 1;
         }
         return scores.length + 1;
     }
+
+    // Auto-init
+    init();
 
     return {
         load,
@@ -72,6 +149,7 @@ const Leaderboard = (() => {
         getBestScore,
         getBestEntry,
         findRank,
+        refreshFromCloud
     };
 })();
 

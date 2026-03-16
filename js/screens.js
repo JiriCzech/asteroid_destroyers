@@ -1,6 +1,14 @@
-// =============================================================================
-// screens.js — Start (with MP toggle), Countdown, Upgrade (per-player), GameOver, Leaderboard
-// =============================================================================
+// ════════════════════════════════
+// SYSTEM: UI System
+// FILE: js/screens.js
+// RESPONSIBLE FOR:
+//   - Start Menu (with MP toggle)
+//   - Upgrade shop and card selection UI
+//   - Game Over and Leaderboard screens
+// DEPENDS ON: Input, Audio, Camera, CONFIG, Upgrades, Abilities
+// EXPOSES TO: All systems (Screens object)
+// LAST MODIFIED: 2026-03-16
+// ════════════════════════════════
 
 const Screens = (() => {
     // --- INTRO SCREEN ---
@@ -23,7 +31,7 @@ const Screens = (() => {
 
     function updateBoxArt(dt) {
         boxArtTimer += dt;
-        if (Input.pressed.confirm || Input.pressed.pause || boxArtTimer >= 4.0) {
+        if (Input.pressed.confirm || Input.pressed.pause || Input.pressed.back) {
             return 'start_screen';
         }
         return null;
@@ -46,22 +54,75 @@ const Screens = (() => {
             const x = (screenW - w) / 2;
             const y = (screenH - h) / 2;
 
+            ctx.save();
+            if (boxArtTimer < 1.0) {
+                ctx.globalAlpha = boxArtTimer;
+            } else {
+                ctx.globalAlpha = 1;
+            }
             ctx.drawImage(boxArtImg, x, y, w, h);
-        }
-
-        // Optional: fade in/out or just simple display
-        if (boxArtTimer < 0.5) {
-            ctx.fillStyle = `rgba(0,0,0,${(1 - boxArtTimer / 0.5).toFixed(2)})`;
-            ctx.fillRect(0, 0, CONFIG.SCREEN_W, CONFIG.SCREEN_H);
-        } else if (boxArtTimer > 3.5) {
-            ctx.fillStyle = `rgba(0,0,0,${((boxArtTimer - 3.5) / 0.5).toFixed(2)})`;
-            ctx.fillRect(0, 0, CONFIG.SCREEN_W, CONFIG.SCREEN_H);
+            ctx.restore();
+            
+            if (boxArtTimer > 1.5) {
+                // Jemnější, pomalejší a ne tak hluboký pulse (od 0.3 do 1.0)
+                const pulse = Math.sin(boxArtTimer * 3) * 0.35 + 0.65;
+                drawOutlinedText(ctx, 'STISKNI ENTER PRO POKRAČOVÁNÍ', screenW / 2, screenH - 60, `rgba(255,255,255,${pulse.toFixed(3)})`, 28, 'center', true);
+            }
         }
     }
 
+    // --- MENU BACKGROUND ASTEROIDS ---
+    const MenuAsteroids = {
+        init() {
+            if (AsteroidManager.asteroids.length < 5) {
+                // Spawn missing asteroids to keep menu busy
+                for (let i = AsteroidManager.asteroids.length; i < 5; i++) {
+                    const side = Math.floor(Math.random() * 4);
+                    let x, y, vx, vy;
+                    const speed = 20 + Math.random() * 40;
+                    switch(side) {
+                        case 0: // top
+                            x = Math.random() * CONFIG.SCREEN_W; y = -100;
+                            vx = (Math.random() - 0.5) * speed; vy = speed; break;
+                        case 1: // right
+                            x = CONFIG.SCREEN_W + 100; y = Math.random() * CONFIG.SCREEN_H;
+                            vx = -speed; vy = (Math.random() - 0.5) * speed; break;
+                        case 2: // bottom
+                            x = Math.random() * CONFIG.SCREEN_W; y = CONFIG.SCREEN_H + 100;
+                            vx = (Math.random() - 0.5) * speed; vy = -speed; break;
+                        case 3: // left
+                            x = -100; y = Math.random() * CONFIG.SCREEN_H;
+                            vx = speed; vy = (Math.random() - 0.5) * speed; break;
+                    }
+                    
+                    // We can use the exported `spawn()` function, which requires difficulty and type
+                    // We'll pass a dummy difficulty just for the spawn calculation
+                    AsteroidManager.spawn({
+                        name: 'Menu',
+                        speedMult: 0.5 + Math.random() * 0.5,
+                        spawnInterval: 9999,
+                        maxAsteroids: 5
+                    });
+                }
+            }
+        },
+        update(dt) {
+            this.init();
+            // We pass a dummy difficulty object, we just want movement and screen wrapping
+            // AsteroidManager handles screen wrapping inherently when objects go out of bounds too far
+            AsteroidManager.update(dt, { speedMult: 0.5, spawnInterval: 9999, maxAsteroids: 5 });
+        },
+        draw(ctx) {
+            // Draw asteroids with faint opacity
+            ctx.globalAlpha = 0.5;
+            AsteroidManager.draw(ctx);
+            ctx.globalAlpha = 1.0;
+        }
+    };
+
     function updateIntroScreen(dt) {
         introTimer += dt;
-        if (Input.pressed.confirm || Input.pressed.pause || introTimer >= 6.0) {
+        if (Input.pressed.confirm || Input.pressed.pause || Input.pressed.back || introTimer >= 3.0) {
             return 'start_screen';
         }
         return null;
@@ -77,32 +138,16 @@ const Screens = (() => {
         let alpha1 = 0, scale1 = 1;
         if (introTimer < 1.0) {
             alpha1 = introTimer;
-            scale1 = 0.9 + introTimer * 0.1;
-        } else if (introTimer < 4.5) {
+        } else if (introTimer < 2.0) {
             alpha1 = 1;
-            scale1 = 1.0 + (introTimer - 1.0) * 0.015;
-        } else if (introTimer < 5.5) {
-            alpha1 = Math.max(0, 1 - (introTimer - 4.5));
-            scale1 = 1.0525 + (introTimer - 4.5) * 0.05;
+        } else if (introTimer < 3.0) {
+            alpha1 = Math.max(0, 1 - (introTimer - 2.0));
         }
 
         if (alpha1 > 0) {
             ctx.save();
-            ctx.translate(cx, cy - 20);
-            ctx.scale(scale1, scale1);
-            drawOutlinedText(ctx, 'Brainstorm Games presents', 0, 0, `rgba(255,255,255,${alpha1.toFixed(3)})`, 34, 'center', true);
-            ctx.restore();
-        }
-
-        if (introTimer > 2.5 && introTimer < 5.5) {
-            let alpha2 = 0;
-            if (introTimer < 3.5) alpha2 = introTimer - 2.5;
-            else if (introTimer < 4.5) alpha2 = 1;
-            else alpha2 = Math.max(0, 1 - (introTimer - 4.5));
-
-            ctx.save();
-            ctx.translate(cx, cy + 30);
-            drawOutlinedText(ctx, 'in cooperation with AI', 0, 0, `rgba(100,200,255,${alpha2.toFixed(3)})`, 20, 'center', false);
+            ctx.translate(cx, cy - 30);
+            drawOutlinedText(ctx, 'Brainstorm Games presents', 0, 0, `rgba(255,255,255,${alpha1.toFixed(3)})`, 40, 'center', true);
             ctx.restore();
         }
     }
@@ -119,6 +164,17 @@ const Screens = (() => {
 
     let startSelectedColor = 1;
     let startP2Color = 4;
+    
+    // Načtení uložené barvy z localStorage
+    try {
+        const savedC1 = localStorage.getItem('raketka_p1_color');
+        if (savedC1 !== null) startSelectedColor = parseInt(savedC1);
+        const savedC2 = localStorage.getItem('raketka_p2_color');
+        if (savedC2 !== null) startP2Color = parseInt(savedC2);
+    } catch (e) {
+        console.log('[SCREENS] LocalStorage nedovoleno pro načtení barvy');
+    }
+
     let startShipAngle = 0;
     let multiplayerMode = false;
     let startMenuRow = 0;
@@ -135,10 +191,10 @@ const Screens = (() => {
 
         ctx.fillStyle = `rgb(${r},${g},${b})`;
         ctx.beginPath();
-        ctx.moveTo(20, 0);
-        ctx.lineTo(-12, -14);
-        ctx.lineTo(-8, 0);
-        ctx.lineTo(-12, 14);
+        ctx.moveTo(25, 0);
+        ctx.lineTo(-15, -18);
+        ctx.lineTo(-10, 0);
+        ctx.lineTo(-15, 18);
         ctx.closePath();
         ctx.lineJoin = 'round';
         ctx.fill();
@@ -148,22 +204,14 @@ const Screens = (() => {
         ctx.restore();
     }
 
-    function getControlsHelp(screenState) {
-        const isGP = Input.isGamepadConnected(0);
-        const confirm = isGP ? 'A' : 'Enter';
-        const back = isGP ? 'B' : 'Esc';
-        const move = isGP ? 'D-Pad' : '↑↓';
-        const lr = isGP ? '← →' : '← →';
-
-        switch (screenState) {
-            case 'ROOT': return `${move} menu | ${confirm} potvrdit`;
-            case 'SELECTION': return `${move} menu | ${lr} barva | ${confirm} potvrdit`;
-            case 'UPGRADE': return `${lr} výběr | ${confirm} potvrdit`;
-            case 'GAMEOVER_NICK': return `${move} písmeno | ${confirm} další/uložit`;
-            case 'GAMEOVER_DONE': return `${confirm} pokračovat`;
-            case 'LEADERBOARD': return `${confirm} pokračovat`;
-            default: return `${confirm} potvrdit`;
-        }
+    function getControlsHelp(screen) {
+        if (screen === 'ROOT') return t('ui.controls.root', { move: '↑ ↓', confirm: 'ENTER / Ⓐ' });
+        if (screen === 'SELECTION') return t('ui.controls.selection', { move: '↑ ↓', lr: '← →', confirm: 'ENTER / Ⓐ' });
+        if (screen === 'UPGRADE') return t('ui.controls.upgrade', { lr: '← →', confirm: 'ENTER / Ⓐ' });
+        if (screen === 'GAMEOVER_NICK') return t('ui.controls.gameover_nick', { move: '↑ ↓', confirm: 'ENTER / Ⓐ' });
+        if (screen === 'GAMEOVER_DONE') return t('ui.controls.gameover_done', { confirm: 'ENTER / Ⓐ' });
+        if (screen === 'LEADERBOARD') return t('ui.controls.leaderboard', { confirm: 'ENTER / Ⓐ' });
+        return '';
     }
 
     function drawMenuShipCursor(ctx, x, y, time, color = '#fff') {
@@ -211,6 +259,10 @@ const Screens = (() => {
         Camera.setPos(oldCamX, oldCamY);
         ctx.restore();
 
+        // Draw menu asteroids
+        MenuAsteroids.update(0.016); // Approximate dt for smooth menu animation
+        MenuAsteroids.draw(ctx);
+
         const cx = CONFIG.SCREEN_W / 2;
         let cy = 80;
 
@@ -221,9 +273,9 @@ const Screens = (() => {
         ctx.save();
         ctx.globalAlpha = titleAlpha;
         const titlePulse = Math.sin(time * 2) * 0.1 + 0.9;
-        ctx.shadowBlur = 8;
+        ctx.shadowBlur = 10;
         ctx.shadowColor = 'rgba(0, 150, 255, 0.4)';
-        drawOutlinedText(ctx, '★ ASTEROID DESTROYERS ★', cx, cy, `rgba(255,255,255,${titlePulse.toFixed(3)})`, 36, 'center', true);
+        drawOutlinedText(ctx, `★ ${t('menu.start.title')} ★`, cx, cy, `rgba(255,255,255,${titlePulse.toFixed(3)})`, 44, 'center', true);
         ctx.restore();
 
         if (menuAlpha <= 0) return;
@@ -236,56 +288,92 @@ const Screens = (() => {
         if (startMenuState === 'ROOT') {
             // === ROOT MENU ===
             cy = 280;
-            const options = ['SINGLEPLAYER', 'MULTIPLAYER', 'LEADERBOARD'];
-            options.forEach((opt, i) => {
+            const options = [
+                t('menu.start.singleplayer'),
+                t('menu.start.multiplayer'),
+                t('menu.start.leaderboard'),
+                t('menu.start.feedback'),
+                t('menu.start.language')
+            ];
+    options.forEach((opt, i) => {
                 const active = startMenuRow === i;
                 let color = active ? '#fff' : '#888';
 
-                // Leaderboard button is gold/yellow
-                if (opt === 'LEADERBOARD') color = active ? '#ffd700' : '#b8860b';
+                const isSetting = opt === t('menu.start.feedback') || opt === t('menu.start.language');
+                
+                // Color logic
+                if (opt === t('menu.start.leaderboard')) color = active ? '#ffd700' : '#b8860b';
+                if (opt === t('menu.start.feedback')) color = active ? '#0ff' : '#088';
+                if (opt === t('menu.start.language')) color = active ? '#fff' : '#aaa';
 
-                const y = cy + i * 95 + (opt === 'LEADERBOARD' ? 20 : 0);
+                // Draw separator before settings
+                if (i === 3) {
+                    const lineY = cy + i * 85 - 20;
+                    ctx.save();
+                    ctx.strokeStyle = 'rgba(255, 255, 255, 0.15)';
+                    ctx.lineWidth = 1;
+                    ctx.beginPath();
+                    ctx.moveTo(cx - 150, lineY);
+                    ctx.lineTo(cx + 150, lineY);
+                    ctx.stroke();
+                    ctx.restore();
+                }
+
+                const y = cy + i * 85 + (isSetting ? 25 : (opt === t('menu.start.leaderboard') ? 5 : 0));
 
                 ctx.save();
                 ctx.translate(cx, y);
 
                 if (active) {
-                    if (opt === 'SINGLEPLAYER') {
+                    if (opt === t('menu.start.singleplayer')) {
                         drawMenuShipCursor(ctx, -160, -8, time, '#fff');
-                    } else if (opt === 'MULTIPLAYER') {
+                    } else if (opt === t('menu.start.multiplayer')) {
                         drawMenuShipCursor(ctx, -160, -8, time, '#fff');
                         drawMenuShipCursor(ctx, -195, -8, time, '#44aaff'); // Light blue for second ship
                     }
                 }
 
-                drawOutlinedText(ctx, opt, 0, 0, color, 28, 'center', active);
+                if (opt === t('menu.start.language')) {
+                    // Draw flag instead of text (already translated to cx, y)
+                    drawFlagIcon(ctx, 0, 0, i18n.getLang() === 'cs' ? 'cs' : 'en', active);
+                } else {
+                    drawOutlinedText(ctx, opt, 0, 0, color, 34, 'center', active);
+                }
                 ctx.restore();
             });
+
+            // Version number (Subtle bottom right)
+            ctx.save();
+            ctx.textAlign = 'right';
+            ctx.font = '14px "Courier New", monospace';
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.3)';
+            ctx.fillText('version: 0.1.160326', CONFIG.SCREEN_W - 20, CONFIG.SCREEN_H - 20);
+            ctx.restore();
         } else {
             // === SELECTION MENU ===
             cy = 180;
             startShipAngle += 0.02;
             const col1 = CONFIG.SHIP_COLORS[startSelectedColor].rgb;
-            drawShipPreview(ctx, cx - (multiplayerMode ? 80 : 0), cy, startShipAngle, col1, 1.5);
-            drawOutlinedText(ctx, 'P1', cx - (multiplayerMode ? 80 : 0), cy + 35, 'rgba(100,200,255,0.8)', 11, 'center', true);
-
+            drawShipPreview(ctx, cx - (multiplayerMode ? 100 : 0), cy, startShipAngle, col1, 1.8);
+            drawOutlinedText(ctx, t('menu.start.p1_short'), cx - (multiplayerMode ? 100 : 0), cy + 45, 'rgba(100,200,255,0.8)', 14, 'center', true);
+            
             if (multiplayerMode) {
                 const col2 = CONFIG.SHIP_COLORS[startP2Color].rgb;
-                drawShipPreview(ctx, cx + 80, cy, -startShipAngle, col2, 1.5);
-                drawOutlinedText(ctx, 'P2', cx + 80, cy + 35, 'rgba(255,200,100,0.8)', 11, 'center', true);
+                drawShipPreview(ctx, cx + 100, cy, -startShipAngle, col2, 1.8);
+                drawOutlinedText(ctx, t('menu.start.p2_short'), cx + 100, cy + 45, 'rgba(255,200,100,0.8)', 14, 'center', true);
             }
 
             // === P1 color selection ===
             cy = 290;
             const p1Active = startMenuRow === 0;
-            drawOutlinedText(ctx, 'P1 barva:', cx, cy, p1Active ? '#fff' : '#888', 18, 'center', true);
+            drawOutlinedText(ctx, t('menu.start.p1_color'), cx, cy, p1Active ? '#fff' : '#888', 18, 'center', true);
             drawColorRow(ctx, cx, cy + 35, startSelectedColor, p1Active);
 
             // === P2 color (if MP) ===
             if (multiplayerMode) {
                 cy = 390;
                 const p2Active = startMenuRow === 1;
-                drawOutlinedText(ctx, 'P2 barva:', cx, cy, p2Active ? '#fff' : '#888', 18, 'center', true);
+                drawOutlinedText(ctx, t('menu.start.p2_color'), cx, cy, p2Active ? '#fff' : '#888', 18, 'center', true);
                 drawColorRow(ctx, cx, cy + 35, startP2Color, p2Active);
             }
 
@@ -295,7 +383,7 @@ const Screens = (() => {
             const playActive = startMenuRow === playRow;
             const playColor = playActive ? '#fff' : '#888';
 
-            drawOutlinedText(ctx, '[ HRÁT ]', cx, cy, playColor, 26, 'center', true);
+            drawOutlinedText(ctx, t('menu.start.play_button'), cx, cy, playColor, 32, 'center', true);
             ctx.restore();
 
             // === Back button ===
@@ -304,8 +392,84 @@ const Screens = (() => {
             const backActive = startMenuRow === backRow;
             const backColor = backActive ? '#fff' : '#888';
 
-            drawOutlinedText(ctx, '[ ZPĚT ]', cx, cy, backColor, 20, 'center', true);
+            drawOutlinedText(ctx, t('menu.start.back_button'), cx, cy, backColor, 24, 'center', true);
             ctx.restore();
+        }
+
+        ctx.restore();
+    }
+
+    function drawFlagIcon(ctx, x, y, lang, active) {
+        const w = 60;
+        const h = 40;
+        const rx = x - w / 2;
+        const ry = y - h / 2;
+
+        ctx.save();
+        
+        // Shadow/Glow for active
+        if (active) {
+            ctx.shadowBlur = 15;
+            ctx.shadowColor = 'rgba(255,255,255,0.8)';
+        }
+
+        // Border
+        ctx.strokeStyle = active ? '#fff' : '#666';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(rx - 2, ry - 2, w + 4, h + 4);
+
+        // Clip to flag area
+        ctx.beginPath();
+        ctx.rect(rx, ry, w, h);
+        ctx.clip();
+
+        if (lang === 'cs') {
+            // CZECH FLAG
+            // White top
+            ctx.fillStyle = '#fff';
+            ctx.fillRect(rx, ry, w, h / 2);
+            // Red bottom
+            ctx.fillStyle = '#d7141a';
+            ctx.fillRect(rx, ry + h / 2, w, h / 2);
+            // Blue triangle
+            ctx.fillStyle = '#11457e';
+            ctx.beginPath();
+            ctx.moveTo(rx, ry);
+            ctx.lineTo(rx + w / 2, ry + h / 2);
+            ctx.lineTo(rx, ry + h);
+            ctx.closePath();
+            ctx.fill();
+        } else {
+            // UK FLAG (Simplified)
+            // Blue base
+            ctx.fillStyle = '#012169';
+            ctx.fillRect(rx, ry, w, h);
+            
+            // White diagonals
+            ctx.strokeStyle = '#fff';
+            ctx.lineWidth = 6;
+            ctx.beginPath();
+            ctx.moveTo(rx, ry); ctx.lineTo(rx + w, ry + h);
+            ctx.moveTo(rx + w, ry); ctx.lineTo(rx, ry + h);
+            ctx.stroke();
+
+            // Red diagonals
+            ctx.strokeStyle = '#C8102E';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(rx, ry); ctx.lineTo(rx + w, ry + h);
+            ctx.moveTo(rx + w, ry); ctx.lineTo(rx, ry + h);
+            ctx.stroke();
+
+            // White cross
+            ctx.fillStyle = '#fff';
+            ctx.fillRect(rx + w / 2 - 5, ry, 10, h);
+            ctx.fillRect(rx, ry + h / 2 - 5, w, 10);
+
+            // Red cross
+            ctx.fillStyle = '#C8102E';
+            ctx.fillRect(rx + w / 2 - 2, ry, 4, h);
+            ctx.fillRect(rx, ry + h / 2 - 2, w, 4);
         }
 
         ctx.restore();
@@ -345,7 +509,7 @@ const Screens = (() => {
     }
 
     function getMaxMenuRow() {
-        if (startMenuState === 'ROOT') return 2;
+        if (startMenuState === 'ROOT') return 4;
         return multiplayerMode ? 3 : 2;
     }
 
@@ -375,6 +539,10 @@ const Screens = (() => {
                     startMenuRow = 2; // Default to Play
                 } else if (startMenuRow === 2) { // Leaderboard
                     return { action: 'leaderboard' };
+                } else if (startMenuRow === 3) { // Feedback
+                    showFeedback();
+                } else if (startMenuRow === 4) { // Language
+                    i18n.toggleLanguage();
                 }
             }
         } else {
@@ -410,6 +578,13 @@ const Screens = (() => {
             if (Input.pressed.confirm) {
                 if (startMenuRow === playRow) {
                     Audio.menuConfirm();
+                    // Uložení barvy do localStorage
+                    try {
+                        localStorage.setItem('raketka_p1_color', startSelectedColor);
+                        localStorage.setItem('raketka_p2_color', startP2Color);
+                    } catch (e) {
+                        console.log('[SCREENS] Nelze uložit barvu do LocalStorage');
+                    }
                     return {
                         action: 'start',
                         colorIndex: startSelectedColor,
@@ -487,10 +662,11 @@ const Screens = (() => {
     // --- UPGRADE SCREEN ---
     let upgradeCards = [];
     let upgradeSelected = 0;
-    let shopZone = 0; // 0: Cards, 1: Shop, 2: Confirm Button
+    let shopZone = 0; // 0: Cards, 1: Shop, 2: Reroll Button, 3: Confirm Button
     let shopSelected = 0;
     let upgradePlayerNum = 1;
     let upgradePendingAbility = null; // Zvolená schopnost, aplikuje se až po POTVRDIT
+    let rerollCount = 0;
 
     function showUpgradeScreen(playerNum) {
         upgradePlayerNum = playerNum;
@@ -500,26 +676,31 @@ const Screens = (() => {
         upgradeSelected = 1; // Center card
         shopZone = 0; 
         shopSelected = 0;
+        rerollCount = 0;
         console.log('[SCREENS] Centered Overlay for Player', upgradePlayerNum);
     }
 
     function updateUpgradeScreen() {
-        const itemCount = 5; // SPEED, FIRE, DMG, MAGNET, HEAL
+        const itemCount = 6; // DAMAGE, FIRE_RATE, COOLDOWN, SPEED, LUCK, HEAL
 
-        // Vertical Zone Switching
+        // Vertical Zone Switching (visual order: Cards→Reroll→Shop→Confirm)
         if (Input.pressed.menuDown) {
-            if (shopZone === 0) shopZone = 1;
+            if (shopZone === 0) { shopZone = 2; } // cards → reroll
+            else if (shopZone === 2) { shopZone = 1; shopSelected = 0; } // reroll → shop
             else if (shopZone === 1) {
                 if (shopSelected < itemCount - 1) shopSelected++;
-                else { shopZone = 2; shopSelected = 0; }
+                else { shopZone = 3; } // shop last item → confirm
+            } else if (shopZone === 3) {
+                // stay on confirm (bottom)
             }
             Audio.menuSelect();
         } else if (Input.pressed.menuUp) {
-            if (shopZone === 2) shopZone = 1, shopSelected = itemCount - 1;
+            if (shopZone === 3) { shopZone = 1; shopSelected = itemCount - 1; } // confirm → shop last
             else if (shopZone === 1) {
                 if (shopSelected > 0) shopSelected--;
-                else shopZone = 0;
+                else { shopZone = 2; } // shop first → reroll
             }
+            else if (shopZone === 2) { shopZone = 0; } // reroll → cards
             Audio.menuSelect();
         }
 
@@ -533,6 +714,24 @@ const Screens = (() => {
                 Audio.menuSelect();
             }
         }
+        
+        // Shortcut for reroll
+        if (Input.pressed.reroll || (Input.pressed.confirm && shopZone === 2)) {
+            const wallet = CrystalManager.getWallet(upgradePlayerNum);
+            const rCost = 3 + (rerollCount * 3);
+            if (wallet.basic >= rCost) {
+                if (Audio.upgrade) Audio.upgrade(); else Audio.menuConfirm();
+                CrystalManager.addCrystals('basic', -rCost, upgradePlayerNum);
+                rerollCount++;
+                    upgradePendingAbility = null; // Reset pending selection on reroll
+                const abilitiesRef = (upgradePlayerNum === 2 && Abilities2) ? Abilities2 : Abilities;
+                upgradeCards = abilitiesRef ? abilitiesRef.pickRandom(3) : [];
+                upgradeSelected = 1;
+                shopZone = 0; // Return focus to cards after reroll
+            } else {
+                Audio.hit();
+            }
+        }
 
         if (Input.pressed.confirm) {
             if (shopZone === 0) {
@@ -544,7 +743,7 @@ const Screens = (() => {
                 }
             } else if (shopZone === 1) {
                 // Buy from shop
-                const items = ['SPEED', 'FIRE_RATE', 'DAMAGE', 'MAGNET', 'HEAL'];
+                const items = ['DAMAGE', 'FIRE_RATE', 'COOLDOWN', 'SPEED', 'LUCK', 'HEAL'];
                 const id = items[shopSelected];
                 const upRef = (upgradePlayerNum === 2 && Upgrades2) ? Upgrades2 : Upgrades;
                 
@@ -558,7 +757,7 @@ const Screens = (() => {
                 } else {
                     Audio.hit();
                 }
-            } else if (shopZone === 2) {
+            } else if (shopZone === 3) {
                 // POTVRDIT – jediný způsob jak pokračovat ve hře
                 Audio.menuConfirm();
                 const card = upgradePendingAbility;
@@ -588,25 +787,53 @@ const Screens = (() => {
 
         const isP2 = upgradePlayerNum === 2;
         const playerColor = isP2 ? '#ffaa44' : '#44aaff';
-        const wallet = CrystalManager.wallet;
+        const wallet = CrystalManager.getWallet(upgradePlayerNum);
 
-        // Header
+        // Header (Scaled for FullHD)
         ctx.textAlign = 'center';
-        drawOutlinedText(ctx, 'UPGRADE', CONFIG.SCREEN_W/2, 60, '#fff', 32, 'center', true);
-        drawOutlinedText(ctx, isP2 ? 'HRÁČ 2' : 'HRÁČ 1', CONFIG.SCREEN_W/2, 90, playerColor, 16, 'center', false);
-        drawCrystalIcon(ctx, CONFIG.SCREEN_W - 95, 50, 11, time);
-        drawOutlinedText(ctx, String(wallet), CONFIG.SCREEN_W - 70, 50, '#ffd700', 20, 'right', true);
+        drawOutlinedText(ctx, t('menu.upgrade.title'), CONFIG.SCREEN_W/2, 70, '#fff', 40, 'center', true);
+        drawOutlinedText(ctx, isP2 ? t('menu.upgrade.player2') : t('menu.upgrade.player1'), CONFIG.SCREEN_W/2, 105, playerColor, 20, 'center', false);
+        // Show tiered wallet in corner
+        const gap = 55;
+        const wx = CONFIG.SCREEN_W - 30;
+        const wy = 60;
+        
+        CrystalManager.drawCrystalIcon(ctx, wx - 35, wy - 6, 8, 'special', time);
+        drawOutlinedText(ctx, wallet.special.toString(), wx, wy, '#fd0', 16, 'right', true);
+        
+        CrystalManager.drawCrystalIcon(ctx, wx - gap - 35, wy - 6, 8, 'rare', time);
+        drawOutlinedText(ctx, wallet.rare.toString(), wx - gap, wy, '#b5f', 16, 'right', true);
+        
+        CrystalManager.drawCrystalIcon(ctx, wx - gap * 2 - 35, wy - 6, 8, 'basic', time);
+        drawOutlinedText(ctx, wallet.basic.toString(), wx - gap * 2, wy, '#0f8', 16, 'right', true);
 
         const centerX = CONFIG.SCREEN_W / 2;
 
-        // --- TOP AREA: CARDS ---
-        const cardW = 160, cardH = 220;
-        const spacing = 20;
-        const startX = centerX - (cardW * 1.5) - spacing;
-        const startY = 130;
+        // --- TOP AREA: CARDS --- (Scaled for FullHD)
+        const cardW = 190, cardH = 260;
+        const spacing = 25;
+        
+        // Count ONLY regular cards for centering
+        let normalCardsCount = upgradeCards.filter(c => !c.isEvolution).length;
+        if (normalCardsCount === 0 && upgradeCards.length > 0) normalCardsCount = upgradeCards.length; // fallback just in case
+        
+        const totalNormalWidth = normalCardsCount * cardW + Math.max(0, normalCardsCount - 1) * spacing;
+        const startX = centerX - totalNormalWidth / 2;
+        const startY = 140;
 
+        let currentNormalIndex = 0;
         upgradeCards.forEach((card, i) => {
-            const x = startX + i * (cardW + spacing);
+            const isEvolution = card.isEvolution;
+            let x;
+            
+            if (isEvolution && upgradeCards.length > 1) {
+                // Evolution is a bonus card: place it to the right of the normal ones with a larger gap
+                x = startX + totalNormalWidth + 60;
+            } else {
+                x = startX + currentNormalIndex * (cardW + spacing);
+                currentNormalIndex++;
+            }
+            
             const y = startY;
             const focused = (shopZone === 0 && i === upgradeSelected);
             const isPending = upgradePendingAbility === card;
@@ -616,6 +843,10 @@ const Screens = (() => {
             if (isPending) {
                 grad.addColorStop(0, 'rgba(100,180,120,0.6)');
                 grad.addColorStop(1, 'rgba(60,140,100,0.5)');
+            } else if (isEvolution) {
+                // Golden evolution card
+                grad.addColorStop(0, 'rgba(255,215,0,0.4)');
+                grad.addColorStop(1, 'rgba(200,120,0,0.3)');
             } else if (focused) {
                 grad.addColorStop(0, 'rgba(90,130,200,0.55)');
                 grad.addColorStop(1, 'rgba(60,90,160,0.5)');
@@ -627,14 +858,14 @@ const Screens = (() => {
             roundRect(ctx, x, y, cardW, cardH, 10);
             ctx.fill();
             
-            ctx.strokeStyle = isPending ? '#4fc' : (focused ? playerColor : 'rgba(140,170,220,0.5)');
-            ctx.lineWidth = isPending ? 3 : (focused ? 3 : 1.5);
+            ctx.strokeStyle = isPending ? '#fff' : (isEvolution ? '#ffd700' : (focused ? playerColor : 'rgba(140,170,220,0.5)'));
+            ctx.lineWidth = isPending ? 5 : (focused || isEvolution ? 3 : 1.5);
             ctx.stroke();
 
-            if (focused || isPending) {
+            if (focused || isPending || isEvolution) {
                 ctx.save();
-                ctx.shadowBlur = isPending ? 20 : 25;
-                ctx.shadowColor = isPending ? '#4fc' : playerColor;
+                ctx.shadowBlur = isPending ? 35 : (isEvolution ? 30 : 25);
+                ctx.shadowColor = isPending ? '#fff' : (isEvolution ? '#ffaa00' : playerColor);
                 ctx.stroke();
                 ctx.restore();
             }
@@ -643,25 +874,77 @@ const Screens = (() => {
             ctx.font = '40px sans-serif';
             ctx.fillText(card.icon, x + cardW/2, y + 60);
 
-            drawOutlinedText(ctx, card.name, x + cardW/2, y + 100, (focused || isPending) ? '#fff' : '#e8e8f0', 16, 'center', true);
-            drawOutlinedText(ctx, card.rankRoman, x + cardW/2, y + 125, (focused || isPending) ? '#ff9200' : '#d98', 12, 'center', true);
+            drawOutlinedText(ctx, card.name, x + cardW/2, y + 100, (focused || isPending || isEvolution) ? '#fff' : '#e8e8f0', 16, 'center', true);
+            
+            if (isEvolution) {
+                drawOutlinedText(ctx, t('menu.upgrade.evolution'), x + cardW/2, y + 125, '#ffd700', 14, 'center', true);
+            } else {
+                drawOutlinedText(ctx, card.rankRoman, x + cardW/2, y + 125, (focused || isPending) ? '#ff9200' : '#d98', 12, 'center', true);
+            }
 
             if (isPending) {
-                drawOutlinedText(ctx, '✓ VYBRÁNO', x + cardW/2, y + 148, '#4fc', 11, 'center', true);
+                drawOutlinedText(ctx, t('menu.upgrade.selected'), x + cardW/2, y + 148, '#4fc', 11, 'center', true);
             }
 
             ctx.font = '11px sans-serif';
-            ctx.fillStyle = (focused || isPending) ? '#fff' : '#c8d0e0';
+            ctx.fillStyle = (focused || isPending || isEvolution) ? '#fff' : '#c8d0e0';
             wrapText(ctx, card.desc, x + cardW/2, y + (isPending ? 168 : 160), cardW - 20, 15);
         });
 
-        // --- MIDDLE AREA: SHOP LIST (Vertical Rows) ---
-        const listY = 380;
-        const items = ['SPEED', 'FIRE_RATE', 'DAMAGE', 'MAGNET', 'HEAL'];
-        const rowH = 45;
+        // --- REROLL BUTTON (under cards) ---
+        const rerollCost = 3 + (rerollCount * 3);
+        const canReroll = wallet.basic >= rerollCost;
+        const rrW = 220;
+        const rrH = 50;
+        const rrX = centerX - rrW / 2;
+        const rrY = startY + cardH + 40;
+        
+        const isRrFocused = shopZone === 2;
+        ctx.save();
+        if (isRrFocused) {
+            ctx.shadowBlur = 15;
+            ctx.shadowColor = '#4df';
+            ctx.fillStyle = 'rgba(80,120,200,0.7)';
+            ctx.strokeStyle = '#fff'; // White border for focus
+        } else {
+            ctx.fillStyle = 'rgba(40,40,60,0.5)';
+            ctx.strokeStyle = '#557';
+        }
+        roundRect(ctx, rrX, rrY, rrW, rrH, 10);
+        ctx.fill();
+        ctx.lineWidth = isRrFocused ? 3 : 2;
+        ctx.stroke();
+        ctx.restore();
+        
+        drawOutlinedText(ctx, t('menu.upgrade.reroll'), centerX, rrY + 20, canReroll ? '#fff' : '#aaa', 15, 'center', true);
+        
+        // Horizontal layout for cost inside button
+        const costStr = rerollCost.toString();
+        ctx.font = 'bold 16px sans-serif';
+        const costW = ctx.measureText(costStr).width;
+        const iconSize = 7;
+        const totalW = iconSize * 2 + 10 + costW; // icon + gap + text
+        const costXStart = centerX - totalW / 2;
+        
+        drawCrystalIcon(ctx, costXStart + iconSize, rrY + 38, iconSize, time);
+        drawOutlinedText(ctx, costStr, costXStart + iconSize * 2 + 6, rrY + 38, canReroll ? '#0f8' : '#f44', 16, 'left', true);
+
+        // --- PASSIVE SHOP (compact, no verbose descriptions) ---
+        const listY = rrY + rrH + 30; // Shifted list down to match rrY
+        const passiveItems = ['DAMAGE', 'FIRE_RATE', 'COOLDOWN', 'SPEED', 'LUCK'];
+        const rowH = 38;
         const upgradesRef = (upgradePlayerNum === 2 && Upgrades2) ? Upgrades2 : Upgrades;
 
-        items.forEach((id, i) => {
+        // Max level bonus descriptions (shown only at MAX)
+        const maxBonusText = {
+            'DAMAGE': t('upgrades.damage.bonus'),
+            'FIRE_RATE': t('upgrades.fire_rate.bonus'),
+            'COOLDOWN': t('upgrades.cooldown.bonus'),
+            'SPEED': t('upgrades.speed.bonus'),
+            'LUCK': t('upgrades.luck.bonus'),
+        };
+
+        passiveItems.forEach((id, i) => {
             const y = listY + i * rowH;
             const focused = (shopZone === 1 && i === shopSelected);
             const w = 520;
@@ -669,54 +952,97 @@ const Screens = (() => {
 
             ctx.save();
             if (focused) {
-                // Background highlight for focused row
-                ctx.fillStyle = 'rgba(255,215,0,0.15)';
+                ctx.fillStyle = 'rgba(100,150,255,0.15)';
                 roundRect(ctx, x - 10, y - 5, w + 20, rowH - 5, 5);
                 ctx.fill();
-                ctx.strokeStyle = '#ffd700';
+                ctx.strokeStyle = '#6495ED';
                 ctx.lineWidth = 2;
                 ctx.stroke();
             }
 
             const cfg = CONFIG.PASSIVE_UPGRADES[id];
-            const lv = (id === 'HEAL') ? 0 : (upgradesRef ? upgradesRef.getLevel(id) : 0);
-            const cost = upgradesRef ? upgradesRef.getCost(id) : CrystalManager.getNextUpgradeCost();
+            const lv = upgradesRef ? upgradesRef.getLevel(id) : 0;
+            const cost = upgradesRef ? upgradesRef.getCost(id) : { type: 'basic', amount: 999 };
 
             ctx.textAlign = 'left';
-            ctx.font = '18px sans-serif';
-            ctx.fillText(cfg.icon, x, y + 25);
-            drawOutlinedText(ctx, cfg.name, x + 35, y + 22, focused ? '#fff' : '#ccc', 13, 'left', true);
+            ctx.font = '16px sans-serif';
+            ctx.fillStyle = focused ? '#fff' : '#ccc';
+            ctx.fillText(cfg.icon, x, y + 22);
+            drawOutlinedText(ctx, t(`upgrades.${id.toLowerCase()}.name`), x + 30, y + 19, focused ? '#fff' : '#ccc', 13, 'left', true);
 
-            // Progress blocks – živější barvy
-            if (id !== 'HEAL') {
-                for(let b=0; b<10; b++) {
-                    const active = b < lv;
-                    ctx.fillStyle = active ? (focused ? '#2fd' : '#1db') : 'rgba(60,80,110,0.6)';
-                    if (active && focused) {
-                        ctx.shadowBlur = 8;
-                        ctx.shadowColor = '#2fd';
-                    }
-                    ctx.fillRect(x + 160 + b * 15, y + 12, 11, 16);
-                    ctx.shadowBlur = 0;
-                }
-            } else {
-                drawOutlinedText(ctx, 'Opravit loď / Bonus život', x + 160, y + 22, focused ? '#aaa' : '#777', 11, 'left', false);
+            // Progress blocks
+            const maxLv = 5;
+            for (let b = 0; b < maxLv; b++) {
+                const active = b < lv;
+                ctx.fillStyle = active ? (focused ? '#2fd' : '#1db') : 'rgba(60,80,110,0.6)';
+                if (active && focused) { ctx.shadowBlur = 8; ctx.shadowColor = '#2fd'; }
+                ctx.fillRect(x + 170 + b * 26, y + 10, 20, 16);
+                ctx.shadowBlur = 0;
             }
 
-            const canAfford = wallet >= cost;
-            if (lv < 10 || id === 'HEAL') {
-                drawCrystalIcon(ctx, x + w - 32, y + 22, 8, time);
-                drawOutlinedText(ctx, String(cost), x + w - 4, y + 22, canAfford ? '#ffd700' : '#f44', 15, 'right', true);
+            // Cost or MAX indicator
+            const walletNow = CrystalManager.getWallet(upgradePlayerNum);
+            const canAfford = walletNow[cost.type] >= cost.amount;
+            if (lv >= 5) {
+                drawOutlinedText(ctx, '★', x + 170 + 5 * 26 + 5, y + 24, '#ffd700', 16, 'left', true);
+                // Show max bonus description
+                drawOutlinedText(ctx, maxBonusText[id] || '', x + 170 + 5 * 26 + 25, y + 21, '#ffd700', 11, 'left', false);
             } else {
-                drawOutlinedText(ctx, 'MAX', x + w, y + 22, '#0f0', 12, 'right', true);
+                let costColor = '#0f8';
+                let crystalType = 'basic';
+                if (cost.type === 'rare') { costColor = '#b5f'; crystalType = 'rare'; }
+                if (cost.type === 'special') { costColor = '#fd0'; crystalType = 'special'; }
+                CrystalManager.drawCrystalIcon(ctx, x + w - 50, y + 16, 7, crystalType, time);
+                drawOutlinedText(ctx, String(cost.amount), x + w - 5, y + 22, canAfford ? costColor : '#f44', 16, 'right', true);
             }
             ctx.restore();
         });
 
-        // --- BOTTOM AREA: CONFIRM BUTTON (sladěno s herním stylem) ---
-        const btnY = 635;
-        const focused = (shopZone === 2);
-        const btnW = 200, btnH = 45;
+        // --- HEAL (visually separated) ---
+        const healY = listY + passiveItems.length * rowH + 10;
+        {
+            const focused = (shopZone === 1 && shopSelected === 5);
+            const w = 520;
+            const x = centerX - w/2;
+
+            // Separator line
+            ctx.strokeStyle = 'rgba(255,255,255,0.15)';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(x, healY - 5);
+            ctx.lineTo(x + w, healY - 5);
+            ctx.stroke();
+
+            ctx.save();
+            if (focused) {
+                ctx.fillStyle = 'rgba(255,100,100,0.15)';
+                roundRect(ctx, x - 10, healY, w + 20, rowH - 5, 5);
+                ctx.fill();
+                ctx.strokeStyle = '#ff6688';
+                ctx.lineWidth = 2;
+                ctx.stroke();
+            }
+
+            const healCfg = CONFIG.PASSIVE_UPGRADES['HEAL'];
+            const healCost = upgradesRef ? upgradesRef.getCost('HEAL') : { type: 'basic', amount: 999 };
+            const walletNow = CrystalManager.getWallet(upgradePlayerNum);
+            const canAffordHeal = walletNow[healCost.type] >= healCost.amount;
+
+            ctx.textAlign = 'left';
+            ctx.font = '16px sans-serif';
+            ctx.fillStyle = focused ? '#fff' : '#ccc';
+            ctx.fillText(healCfg.icon, x, healY + 22);
+            drawOutlinedText(ctx, t('upgrades.heal.name'), x + 30, healY + 19, focused ? '#ff8' : '#ccc', 13, 'left', true);
+
+            CrystalManager.drawCrystalIcon(ctx, x + w - 50, healY + 16, 7, 'basic', time);
+            drawOutlinedText(ctx, String(healCost.amount), x + w - 5, healY + 22, canAffordHeal ? '#0f8' : '#f44', 16, 'right', true);
+            ctx.restore();
+        }
+
+        // --- CONFIRM BUTTON ---
+        const btnY = healY + rowH + 15;
+        const focused = (shopZone === 3);
+        const btnW = 240, btnH = 50;
 
         ctx.save();
         if (focused) {
@@ -735,23 +1061,20 @@ const Screens = (() => {
             btnGrad.addColorStop(1, 'rgba(40,65,110,0.4)');
         }
         ctx.fillStyle = btnGrad;
-        roundRect(ctx, centerX - btnW/2, btnY, btnW, btnH, 10);
+        roundRect(ctx, centerX - btnW/2, btnY, btnW, btnH, 12);
         ctx.fill();
 
         ctx.strokeStyle = focused ? playerColor : 'rgba(120,160,220,0.4)';
-        ctx.lineWidth = focused ? 2.5 : 1.5;
+        ctx.lineWidth = focused ? 3.0 : 1.8;
         ctx.stroke();
         if (focused) {
-            ctx.shadowBlur = 18;
+            ctx.shadowBlur = 22;
             ctx.shadowColor = playerColor;
             ctx.stroke();
         }
 
-        drawOutlinedText(ctx, 'POTVRDIT', centerX, btnY + 28, focused ? '#fff' : '#aac', 16, 'center', true);
+        drawOutlinedText(ctx, t('menu.upgrade.confirm'), centerX, btnY + 32, focused ? '#fff' : '#aac', 20, 'center', true);
         ctx.restore();
-
-        // Footer small hint
-        drawOutlinedText(ctx, 'Šipky k výběru • ENTER k potvrzení • POTVRDIT = pokračovat', centerX, btnY + 65, 'rgba(255,255,255,0.4)', 10, 'center', false);
     }
 
     // --- GAME OVER ---
@@ -761,16 +1084,25 @@ const Screens = (() => {
     let goScore = 0;
     let goTime = 0;
     let goLevel = 0;
+    let goIsMP = false;
 
-    function showGameOver(score, gameTime, level) {
-        goNick = ['A', 'A', 'A'];
+    function showGameOver(score, gameTime, level, isMP = false) {
+        // Load last used nickname
+        const savedNick = localStorage.getItem('raketka_last_nick');
+        if (savedNick && savedNick.length === 3) {
+            goNick = savedNick.split('');
+        } else {
+            goNick = ['A', 'A', 'A'];
+        }
+        
         goNickPos = 0;
         goSaved = false;
         goScore = score;
         goTime = gameTime;
         goLevel = level;
+        goIsMP = isMP;
         Audio.gameOver();
-        console.log('[SCREENS] Game Over — score:', score, 'time:', gameTime.toFixed(1), 'level:', level);
+        console.log('[SCREENS] Game Over — score:', score, 'time:', gameTime.toFixed(1), 'level:', level, 'MP:', isMP);
     }
 
     function updateGameOver() {
@@ -782,31 +1114,75 @@ const Screens = (() => {
             return null;
         }
 
-        if (Input.pressed.menuUp) {
-            const code = goNick[goNickPos].charCodeAt(0);
-            goNick[goNickPos] = String.fromCharCode(code >= 90 ? 65 : code + 1);
+        let inputHandled = false;
+
+        // 1. Keyboard direct typing (Highest Priority)
+        if (Input.lastChar) {
+            goNick[goNickPos] = Input.lastChar;
             Audio.menuSelect();
-        }
-        if (Input.pressed.menuDown) {
-            const code = goNick[goNickPos].charCodeAt(0);
-            goNick[goNickPos] = String.fromCharCode(code <= 65 ? 90 : code - 1);
-            Audio.menuSelect();
-        }
-        if (Input.pressed.confirm) {
+            // Auto advance
             if (goNickPos < 2) {
+                goNickPos++;
+            }
+            inputHandled = true;
+        }
+
+        // 2. Horizontal navigation (Only if didn't type)
+        if (!inputHandled) {
+            if (Input.pressed.menuLeft) {
+                goNickPos = (goNickPos - 1 + 3) % 3;
+                Audio.menuSelect();
+                inputHandled = true;
+            } else if (Input.pressed.menuRight) {
+                goNickPos = (goNickPos + 1) % 3;
+                Audio.menuSelect();
+                inputHandled = true;
+            }
+        }
+
+        // 3. Vertical selection (Only if didn't navigate or type)
+        if (!inputHandled) {
+            if (Input.pressed.menuUp) {
+                const current = goNick[goNickPos];
+                let code = current.charCodeAt(0);
+                code++;
+                if (code > 90) code = 65; // Wrap Z -> A
+                goNick[goNickPos] = String.fromCharCode(code);
+                Audio.menuSelect();
+            } else if (Input.pressed.menuDown) {
+                const current = goNick[goNickPos];
+                let code = current.charCodeAt(0);
+                code--;
+                if (code < 65) code = 90; // Wrap A -> Z
+                goNick[goNickPos] = String.fromCharCode(code);
+                Audio.menuSelect();
+            }
+        }
+
+        // 4. Confirmation
+        if (Input.pressed.confirm) {
+            // Special Case: If we just typed the 3rd char, and hit Enter in the same frame, 
+            // lastChar block handled the write/advance. 
+            // We want to save IF we are on the last char OR we just finished typing it.
+
+            if (goNickPos < 2 && !Input.lastChar) {
+                // Manual advance if not at end and didn't just type
                 goNickPos++;
                 Audio.menuSelect();
             } else {
                 const nick = goNick.join('');
+                localStorage.setItem('raketka_last_nick', nick);
+
                 Leaderboard.save({
                     nick, score: goScore, time: goTime, level: goLevel,
                     shipColor: Ship.colorIndex,
-                });
+                }, goIsMP);
                 goSaved = true;
                 Audio.menuConfirm();
-                console.log('[SCREENS] Score saved! Nick:', nick);
+                console.log('[SCREENS] Score saved! Nick:', nick, 'MP:', goIsMP);
             }
         }
+
         return null;
     }
 
@@ -825,38 +1201,36 @@ const Screens = (() => {
 
         const cx = CONFIG.SCREEN_W / 2;
 
-        drawOutlinedText(ctx, 'GAME OVER', cx, 120, '#ff4444', 36, 'center', true);
+        drawOutlinedText(ctx, t('menu.game_over.title'), cx, 150, '#ff4444', 44, 'center', true);
 
         const mins = Math.floor(goTime / 60);
         const secs = Math.floor(goTime % 60);
-        drawOutlinedText(ctx, `Čas: ${mins}:${secs.toString().padStart(2, '0')}   Level: ${goLevel}`, cx, 170, '#ddd', 18, 'center', false);
-        drawOutlinedText(ctx, `Skóre: ${goScore.toLocaleString()}`, cx, 220, '#ffd700', 28, 'center', true);
+        drawOutlinedText(ctx, `${t('menu.game_over.time')} ${mins}:${secs.toString().padStart(2, '0')}   ${t('menu.game_over.level')} ${goLevel}`, cx, 210, '#ddd', 22, 'center', false);
+        drawOutlinedText(ctx, `${t('menu.game_over.score')} ${goScore.toLocaleString()}`, cx, 270, '#ffd700', 34, 'center', true);
 
         if (!goSaved) {
-            drawOutlinedText(ctx, 'Zadej nick (3 písmena):', cx, 280, 'rgba(200,200,255,0.7)', 16, 'center', false);
+            drawOutlinedText(ctx, t('menu.game_over.enter_nick'), cx, 340, 'rgba(200,200,255,0.7)', 20, 'center', false);
 
-            const letterSpacing = 60;
+            const letterSpacing = 75;
             const nickStartX = cx - letterSpacing;
             goNick.forEach((letter, i) => {
                 const lx = nickStartX + i * letterSpacing;
                 const selected = i === goNickPos;
 
-                drawOutlinedText(ctx, letter, lx, 340, selected ? '#fff' : 'rgba(255,255,255,0.4)', 40, 'center', true);
+                drawOutlinedText(ctx, letter, lx, 410, selected ? '#fff' : 'rgba(255,255,255,0.4)', 48, 'center', true);
 
                 if (selected) {
-                    drawOutlinedText(ctx, '▲', lx, 300, 'rgba(200,200,255,0.6)', 18, 'center', false);
-                    drawOutlinedText(ctx, '▼', lx, 370, 'rgba(200,200,255,0.6)', 18, 'center', false);
-                    ctx.fillStyle = '#fff';
-                    ctx.fillRect(lx - 15, 350, 30, 2);
+                    drawOutlinedText(ctx, '▲', lx, 360, 'rgba(200,200,255,0.6)', 22, 'center', false);
+                    drawOutlinedText(ctx, '▼', lx, 450, 'rgba(200,200,255,0.6)', 22, 'center', false);
                 }
             });
 
             const savePulse = Math.sin(time * 5) * 0.2 + 0.8;
-            drawOutlinedText(ctx, '[ ULOŽIT ]', cx, 420, `rgba(255,255,255,${savePulse.toFixed(2)})`, 18, 'center', true);
+            drawOutlinedText(ctx, t('menu.game_over.save'), cx, 510, `rgba(255,255,255,${savePulse.toFixed(2)})`, 22, 'center', true);
         } else {
             const pulse = Math.sin(time * 4) * 0.2 + 0.8;
-            drawOutlinedText(ctx, `✓ Uloženo jako ${goNick.join('')}`, cx, 340, '#4f4', 18, 'center', false);
-            drawOutlinedText(ctx, '[ POKRAČOVAT ]', cx, 400, `rgba(200,200,200,${pulse.toFixed(2)})`, 18, 'center', true);
+            drawOutlinedText(ctx, `✓ ${t('menu.game_over.saved_as')} ${goNick.join('')}`, cx, 410, '#4f4', 22, 'center', false);
+            drawOutlinedText(ctx, t('menu.game_over.continue'), cx, 480, `rgba(200,200,200,${pulse.toFixed(2)})`, 22, 'center', true);
         }
 
     }
@@ -864,14 +1238,21 @@ const Screens = (() => {
     // --- LEADERBOARD ---
     let lbHighlightNick = '';
     let lbHighlightScore = 0;
+    let lbMultiplayerTab = false;
 
-    function showLeaderboard(nick, score) {
+    function showLeaderboard(nick, score, isMP = false) {
         lbHighlightNick = nick;
         lbHighlightScore = score;
-        console.log('[SCREENS] Leaderboard shown');
+        lbMultiplayerTab = isMP;
+        Leaderboard.refreshFromCloud(); // Trigger async refresh
+        console.log('[SCREENS] Leaderboard shown, MP:', isMP);
     }
 
     function updateLeaderboard() {
+        if (Input.pressed.menuLeft || Input.pressed.menuRight) {
+            lbMultiplayerTab = !lbMultiplayerTab;
+            Audio.menuSelect();
+        }
         if (Input.pressed.confirm || Input.pressed.back) {
             console.log('[SCREENS] Leaderboard → restart');
             return { action: 'restart' };
@@ -894,11 +1275,13 @@ const Screens = (() => {
 
         const cx = CONFIG.SCREEN_W / 2;
 
-        drawOutlinedText(ctx, '═══ TOP 10 ═══', cx, 80, '#ffd700', 28, 'center', true);
+        const title = lbMultiplayerTab ? t('ui.leaderboard.multiplayer') : t('ui.leaderboard.singleplayer');
+        const titleColor = lbMultiplayerTab ? '#f0f' : '#0ff';
+        drawOutlinedText(ctx, title, cx, 100, titleColor, 34, 'center', true);
 
-        const top10 = Leaderboard.getTop10();
-        const startY = 150;
-        const lineH = 40;
+        const top10 = Leaderboard.getTop10(lbMultiplayerTab);
+        const startY = 180;
+        const lineH = 50;
 
         top10.forEach((entry, i) => {
             const y = startY + i * lineH;
@@ -915,21 +1298,21 @@ const Screens = (() => {
             // Better centering for columns
             ctx.save();
             ctx.textAlign = 'left';
-            drawOutlinedText(ctx, `${prefix}${(i + 1).toString().padStart(2, ' ')}. ${entry.nick}`, cx - 140, y, color, 16, 'left', true);
-            drawOutlinedText(ctx, entry.score.toLocaleString(), cx + 140, y, color, 16, 'right', true);
+            drawOutlinedText(ctx, `${prefix}${(i + 1).toString().padStart(2, ' ')}. ${entry.nick}`, cx - 180, y, color, 20, 'left', true);
+            drawOutlinedText(ctx, entry.score.toLocaleString(), cx + 180, y, color, 20, 'right', true);
             ctx.restore();
         });
 
         if (top10.length === 0) {
-            drawOutlinedText(ctx, 'Zatím žádné záznamy', cx, startY + 40, '#666', 16, 'center', false);
+            drawOutlinedText(ctx, t('ui.leaderboard.no_records'), cx, startY + 40, '#666', 16, 'center', false);
         }
 
         const pulse = Math.sin(time * 3) * 0.3 + 0.7;
-        drawOutlinedText(ctx, '[ ZPĚT ]', cx, CONFIG.SCREEN_H - 75, `rgba(200,200,200,${pulse.toFixed(2)})`, 20, 'center', true);
+        drawOutlinedText(ctx, t('ui.leaderboard.back'), cx, CONFIG.SCREEN_H - 90, `rgba(200,200,200,${pulse.toFixed(2)})`, 24, 'center', true);
 
         // Dynamic Footer
         const helpText = getControlsHelp('LEADERBOARD');
-        drawOutlinedText(ctx, helpText, cx, CONFIG.SCREEN_H - 25, 'rgba(255,255,255,0.4)', 12, 'center', false);
+        drawOutlinedText(ctx, helpText, cx, CONFIG.SCREEN_H - 35, 'rgba(255,255,255,0.4)', 14, 'center', false);
 
     }
 
@@ -989,6 +1372,157 @@ const Screens = (() => {
         ctx.fillText(line.trim(), x, lineY);
     }
 
+    function drawPauseAbilities(ctx, ship1, abilities1, upgrades1, ship2, abilities2, upgrades2, isMultiplayer) {
+        const drawPlayerPanel = (x, y, playerNum, ship, abilities, upgrades) => {
+            if (!ship) return;
+            const w = 320;
+            
+            // Panel background
+            ctx.fillStyle = 'rgba(20, 30, 50, 0.8)';
+            roundRect(ctx, x - w/2, y, w, 280, 10);
+            ctx.fill();
+            
+            // Player title
+            const color = playerNum === 1 ? '#0ff' : '#f0f';
+            drawOutlinedText(ctx, `${t('menu.pause.player')} ${playerNum}`, x, y + 30, color, 20, 'center', true);
+ 
+            if (ship.dead) {
+                drawOutlinedText(ctx, t('menu.pause.destroyed'), x, y + 150, '#f44', 30, 'center', true);
+                return;
+            }
+ 
+            // Active Abilities
+            drawOutlinedText(ctx, t('menu.pause.abilities_label'), x - w/2 + 20, y + 70, '#aaa', 14, 'left', true);
+            const acquired = abilities ? abilities.getAcquiredSummary() : [];
+            if (acquired.length === 0) {
+                drawOutlinedText(ctx, t('ui.leaderboard.no_records'), x - w/2 + 40, y + 100, '#666', 14, 'left', false);
+            } else {
+                acquired.forEach((ab, i) => {
+                    const rowY = y + 95 + i * 25;
+                    ctx.textAlign = 'left';
+                    ctx.font = '16px sans-serif';
+                    ctx.fillStyle = '#fff';
+                    ctx.fillText(ab.icon, x - w/2 + 40, rowY + 5);
+                    const cStr = `rgb(${ab.color.join(',')})`;
+                    drawOutlinedText(ctx, t(`abilities.${ab.id}.name`), x - w/2 + 70, y + 95 + i * 25, cStr, 14, 'left', false);
+                    drawOutlinedText(ctx, ab.rankRoman, x + w/2 - 40, y + 95 + i * 25, '#ffd700', 14, 'right', true);
+                });
+            }
+ 
+            // Passive Upgrades
+            drawOutlinedText(ctx, t('menu.pause.upgrades_label'), x - w/2 + 20, y + 190, '#aaa', 14, 'left', true);
+            const passives = ['DAMAGE', 'FIRE_RATE', 'COOLDOWN', 'SPEED', 'LUCK'];
+            passives.forEach((id, i) => {
+                const px = x - w/2 + 40 + (i * 50);
+                const py = y + 215;
+                const lv = upgrades ? upgrades.getLevel(id) : 0;
+                const icon = CONFIG.PASSIVE_UPGRADES[id].icon;
+                
+                ctx.textAlign = 'center';
+                ctx.font = '16px sans-serif';
+                ctx.fillStyle = lv > 0 ? '#fff' : '#555';
+                ctx.fillText(icon, px, py);
+                
+                // Blocks
+                for(let b=0; b<5; b++) {
+                    ctx.fillStyle = b < lv ? '#2fd' : 'rgba(255,255,255,0.1)';
+                    ctx.fillRect(px - 10 + b*4, py + 10, 3, 6);
+                }
+            });
+        };
+
+        const cy = CONFIG.SCREEN_H / 2;
+        if (isMultiplayer) {
+            drawPlayerPanel(CONFIG.SCREEN_W / 2 - 200, cy - 80, 1, ship1, abilities1, upgrades1);
+            drawPlayerPanel(CONFIG.SCREEN_W / 2 + 200, cy - 80, 2, ship2, abilities2, upgrades2);
+        } else {
+            drawPlayerPanel(CONFIG.SCREEN_W / 2, cy - 80, 1, ship1, abilities1, upgrades1);
+        }
+    }
+
+    // --- FEEDBACK OVERLAY ---
+    let feedbackVisible = false;
+
+    function showFeedback() {
+        feedbackVisible = true;
+        const overlay = document.getElementById('feedback-overlay');
+        if (overlay) {
+            overlay.style.display = 'flex';
+            // Localize form
+            const card = overlay.querySelector('#feedback-card');
+            if (card) {
+                card.querySelector('h2').innerText = t('ui.feedback.title');
+                card.querySelector('p').innerText = t('ui.feedback.desc');
+                card.querySelector('label[for="fb-name"]').innerText = t('ui.feedback.name_label');
+                card.querySelector('#fb-name').placeholder = t('ui.feedback.name_placeholder');
+                card.querySelector('label[for="fb-email"]').innerText = t('ui.feedback.email_label');
+                card.querySelector('#fb-email').placeholder = t('ui.feedback.email_placeholder');
+                card.querySelector('label[for="fb-msg"]').innerText = t('ui.feedback.msg_label');
+                card.querySelector('#fb-msg').placeholder = t('ui.feedback.msg_placeholder');
+                card.querySelector('.btn-cancel').innerText = t('ui.feedback.cancel');
+                card.querySelector('.btn-submit').innerText = t('ui.feedback.submit');
+            }
+        }
+        // Show cursor while form is open
+        document.getElementById('gameCanvas').style.cursor = 'default';
+        console.log('[SCREENS] Feedback form opened');
+    }
+
+    function hideFeedback() {
+        feedbackVisible = false;
+        const overlay = document.getElementById('feedback-overlay');
+        if (overlay) overlay.style.display = 'none';
+        // Hide cursor again
+        document.getElementById('gameCanvas').style.cursor = 'none';
+        console.log('[SCREENS] Feedback form closed');
+    }
+
+    function isFeedbackVisible() {
+        return feedbackVisible;
+    }
+
+    // Initialize AJAX feedback submission
+    function initFeedbackForm() {
+        const form = document.getElementById('feedback-form');
+        if (!form) return;
+
+        form.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const submitBtn = form.querySelector('.btn-submit');
+            const originalText = submitBtn.innerText;
+            submitBtn.innerText = t('ui.feedback.sending');
+            submitBtn.disabled = true;
+
+            const formData = new FormData(form);
+            try {
+                const response = await fetch(form.action, {
+                    method: 'POST',
+                    body: formData,
+                    headers: { 'Accept': 'application/json' }
+                });
+
+                if (response.ok) {
+                    alert(t('ui.feedback.success'));
+                    form.reset();
+                    hideFeedback();
+                } else {
+                    const data = await response.json();
+                    const errorMsg = data.errors ? data.errors.map(err => err.message).join(', ') : (data.error || 'Neznámá chyba');
+                    alert(t('ui.feedback.error') + errorMsg);
+                    console.error('[FEEDBACK] Error:', data);
+                }
+            } catch (error) {
+                alert(t('ui.feedback.error_conn'));
+            } finally {
+                submitBtn.innerText = originalText;
+                submitBtn.disabled = false;
+            }
+        });
+    }
+
+    // Auto-init for some modules
+    setTimeout(initFeedbackForm, 100); 
+
     return {
         resetIntro, updateIntroScreen, drawIntroScreen,
         resetBoxArt, updateBoxArt, drawBoxArt,
@@ -999,7 +1533,8 @@ const Screens = (() => {
         showUpgradeScreen, updateUpgradeScreen, drawUpgradeScreen,
         showGameOver, updateGameOver, drawGameOver,
         showLeaderboard, updateLeaderboard, drawLeaderboard,
-        drawOutlinedText, drawMenuShipCursor,
+        drawOutlinedText, drawMenuShipCursor, drawPauseAbilities,
+        showFeedback, hideFeedback, isFeedbackVisible,
         get goNick() { return goNick; },
         get goScore() { return goScore; },
         get upgradePlayerNum() { return upgradePlayerNum; },

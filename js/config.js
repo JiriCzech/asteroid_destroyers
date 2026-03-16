@@ -1,11 +1,18 @@
-// =============================================================================
-// config.js — Game constants, colors, difficulty tables, scoring
-// =============================================================================
+// ════════════════════════════════
+// SYSTEM: Configuration
+// FILE: js/config.js
+// RESPONSIBLE FOR:
+//   - Global constants, tunables, physics values, screen dimensions
+// DEPENDS ON: None
+// EXPOSES TO: All systems (CONFIG object)
+// LAST MODIFIED: 2026-03-16
+// ════════════════════════════════
 
 const CONFIG = {
     // Screen
-    SCREEN_W: 1280,
-    SCREEN_H: 720,
+    SCREEN_W: 1920,
+    SCREEN_H: 1080,
+    SCALE_FACTOR: 1.2, // Factor to scale elements for FullHD
 
     // Physics
     SHIP_THRUST: 300,           // pixels/sec²
@@ -45,34 +52,41 @@ const CONFIG = {
 
     // Ship colors (selectable)
     SHIP_COLORS: [
-        { name: "Bílá", rgb: [1, 1, 1] },
-        { name: "Modrá", rgb: [0.3, 0.5, 1] },
-        { name: "Zelená", rgb: [0.3, 1, 0.4] },
-        { name: "Červená", rgb: [1, 0.3, 0.3] },
-        { name: "Zlatá", rgb: [1, 0.85, 0.2] },
+        { name: "white", rgb: [1, 1, 1] },
+        { name: "blue", rgb: [0.3, 0.5, 1] },
+        { name: "green", rgb: [0.3, 1, 0.4] },
+        { name: "red", rgb: [1, 0.3, 0.3] },
+        { name: "gold", rgb: [1, 0.85, 0.2] },
     ],
 
     // Difficulty phases (time-based) - Late game is much harder
     DIFFICULTY_PHASES: [
-        { time: 0,   name: "Warm-up", maxAsteroids: 12, speedMult: 1.1, spawnInterval: 2.5 },
-        { time: 20,  name: "Early",   maxAsteroids: 20, speedMult: 1.3, spawnInterval: 1.8 },
-        { time: 50,  name: "Mid",     maxAsteroids: 30, speedMult: 1.5, spawnInterval: 1.2 },
-        { time: 90,  name: "Hard",    maxAsteroids: 45, speedMult: 1.8, spawnInterval: 0.8 },
-        { time: 130, name: "Intense", maxAsteroids: 60, speedMult: 2.2, spawnInterval: 0.5 },
-        { time: 160, name: "Chaos",   maxAsteroids: 85, speedMult: 2.6, spawnInterval: 0.3 },
+        { time: 0,   id: "warmup", maxAsteroids: 12, speedMult: 1.1, spawnInterval: 2.5 },
+        { time: 20,  id: "early",   maxAsteroids: 20, speedMult: 1.3, spawnInterval: 1.8 },
+        { time: 50,  id: "mid",     maxAsteroids: 30, speedMult: 1.5, spawnInterval: 1.2 },
+        { time: 90,  id: "hard",    maxAsteroids: 45, speedMult: 1.8, spawnInterval: 0.8 },
+        { time: 130, id: "intense", maxAsteroids: 60, speedMult: 2.2, spawnInterval: 0.5 },
+        { time: 160, id: "chaos",   maxAsteroids: 85, speedMult: 2.6, spawnInterval: 0.3 },
     ],
 
     // Multiplayer Revive
     REVIVE_TIME: 3.0, // seconds to revive ally
 
 
-    // Asteroid types
+    // Asteroid types (Scaled for FullHD)
     ASTEROID_TYPES: {
-        small: { radiusMin: 15, radiusMax: 25, hp: 1, score: 10 },
-        medium: { radiusMin: 30, radiusMax: 45, hp: 3, score: 25 },
-        large: { radiusMin: 50, radiusMax: 65, hp: 6, score: 50 },
-        giant: { radiusMin: 70, radiusMax: 90, hp: 12, score: 100 },
-        comet: { radiusMin: 40, radiusMax: 55, hp: 8, score: 250 }, // Rare & Dangerous
+        small: { radiusMin: 18, radiusMax: 30, hp: 1, score: 10 },
+        medium: { radiusMin: 36, radiusMax: 54, hp: 3, score: 25 },
+        large: { radiusMin: 60, radiusMax: 78, hp: 6, score: 50 },
+        giant: { radiusMin: 85, radiusMax: 110, hp: 12, score: 100 },
+        mega: { radiusMin: 145, radiusMax: 180, hp: 30, score: 250 },  // Event boss asteroid
+        comet: { radiusMin: 48, radiusMax: 66, hp: 8, score: 250 }, // Rare & Dangerous
+    },
+
+    // Events
+    EVENT_CONFIG: {
+        timeBetweenEvents: [20, 40], // MIN, MAX seconds
+        durationNotification: 3.0,
     },
 
     // Spawn
@@ -80,28 +94,37 @@ const CONFIG = {
     MIN_SPAWN_DISTANCE: 300,  // min distance from ship
 
     // World bounds (infinite scrolling area — larger than screen for spawning)
-    WORLD_RADIUS: 2000,
+    WORLD_RADIUS: 3000,
 
-    // RPG Passive Shop Config (cena = globální, první nákup 1 krystal, roste u všech)
+    // RPG Passive Shop Config — 5 levels per passive, stronger scaling
     PASSIVE_UPGRADES: {
-        SPEED: {
-            name: 'Rychlost lodi', icon: '🚀',
-            scale: 0.05, // +5% per level
+        DAMAGE: {
+            icon: '💥',
+            maxLevel: 5,
+            scale: 0.15, // +15% dmg per level
         },
         FIRE_RATE: {
-            name: 'Kadence střelby', icon: '🔫',
-            scale: 0.06, // -6% interval per level
+            icon: '🔫',
+            maxLevel: 5,
+            scale: 0.10, // -10% interval per level
         },
-        DAMAGE: {
-            name: 'Poškození střel', icon: '💥',
-            scale: 0.08, // +8% dmg per level
+        COOLDOWN: {
+            icon: '⏱️',
+            maxLevel: 5,
+            scale: 0.10, // -10% ability cooldown per level
         },
-        MAGNET: {
-            name: 'Síla magnetu', icon: '🧲',
-            scale: 0.20, // +20% radius per level
+        SPEED: {
+            icon: '🚀',
+            maxLevel: 5,
+            scale: 0.10, // +10% speed per level
+        },
+        LUCK: {
+            icon: '🍀',
+            maxLevel: 5,
+            scale: 0.10, // +10% rare crystal chance per level
         },
         HEAL: {
-            name: 'Doplnění života', icon: '❤️',
+            icon: '❤️',
         }
     }
 };

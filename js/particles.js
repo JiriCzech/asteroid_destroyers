@@ -1,16 +1,24 @@
-// =============================================================================
-// particles.js — Particle effects: explosions, sparks, trails
-// =============================================================================
+// ════════════════════════════════
+// SYSTEM: Particle System
+// FILE: js/particles.js
+// RESPONSIBLE FOR:
+//   - Particle effects: explosions, sparks, trails
+//   - Screen flash effects
+// DEPENDS ON: Camera, CONFIG
+// EXPOSES TO: All systems (Particles object)
+// LAST MODIFIED: 2026-03-16
+// ════════════════════════════════
 
 const Particles = (() => {
     const systems = [];
 
+    // Create a circular explosion of colored particles at given world coordinates
     function createExplosion(wx, wy, count, color1, color2, sizeRange, speedRange, duration) {
         count = count || 60;
         color1 = color1 || [255, 100, 0];
         color2 = color2 || [255, 50, 0];
-        sizeRange = sizeRange || [1, 4];
-        speedRange = speedRange || [50, 250];
+        sizeRange = sizeRange || [1.5, 5];
+        speedRange = speedRange || [60, 300];
         duration = duration || 0.8;
 
         const particles = [];
@@ -40,9 +48,10 @@ const Particles = (() => {
         systems.push({ particles });
     }
 
+    // Create a small sparkle effect for crystal collection or minor impacts
     function createSparkle(wx, wy, count, color) {
         color = color || [100, 255, 230];
-        createExplosion(wx, wy, count || 20, color, [255, 255, 255], [1, 3], [40, 180], 0.5);
+        createExplosion(wx, wy, count || 20, color, [255, 255, 255], [1.5, 4], [50, 220], 0.5);
     }
 
     let flashAlpha = 0;
@@ -50,6 +59,7 @@ const Particles = (() => {
     let flashDuration = 0;
     let flashTimer = 0;
 
+    // Trigger a fullscreen color flash effect (e.g., when taking damage or upgrading)
     function flash(color, duration) {
         flashColor = color || [255, 255, 255];
         flashDuration = duration || 0.2;
@@ -57,6 +67,7 @@ const Particles = (() => {
         flashAlpha = 0.4;
     }
 
+    // Update all active particle physics and lifetimes
     function update(dt) {
         for (let i = systems.length - 1; i >= 0; i--) {
             const sys = systems[i];
@@ -89,6 +100,7 @@ const Particles = (() => {
         }
     }
 
+    // Render all active particles based on current camera transform
     function draw(ctx) {
         systems.forEach(sys => {
             sys.particles.forEach(p => {
@@ -103,7 +115,7 @@ const Particles = (() => {
                         ctx.lineTo(Camera.toScreenX(p.history[k].x), Camera.toScreenY(p.history[k].y));
                     }
                     ctx.strokeStyle = `rgba(${p.r},${p.g},${p.b},${(p.alpha * 0.5).toFixed(2)})`;
-                    ctx.lineWidth = p.size;
+                    ctx.lineWidth = p.size * 1.5;
                     ctx.stroke();
                 }
 
@@ -115,6 +127,7 @@ const Particles = (() => {
         });
     }
 
+    // Render the fullscreen flash overlay
     function drawFlash(ctx) {
         if (flashAlpha > 0.01) {
             ctx.fillStyle = `rgba(${flashColor[0]},${flashColor[1]},${flashColor[2]},${flashAlpha.toFixed(2)})`;
@@ -122,6 +135,7 @@ const Particles = (() => {
         }
     }
 
+    // Remove all particles and cancel flash instantly
     function clear() {
         systems.length = 0;
         flashAlpha = 0;

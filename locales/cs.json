@@ -1,0 +1,179 @@
+{
+  "menu": {
+    "start": {
+      "title": "ASTEROID DESTROYERS",
+      "singleplayer": "SINGLEPLAYER",
+      "multiplayer": "MULTIPLAYER",
+      "leaderboard": "ŽEBŘÍČEK",
+      "feedback": "ZPĚTNÁ VAZBA",
+      "language": "FLAG_ICON",
+      "p1_color": "P1 barva:",
+      "p2_color": "P2 barva:",
+      "p1_short": "P1",
+      "p2_short": "P2",
+      "play": "[ HRÁT ]",
+      "play_button": "[ HRÁT ]",
+      "back": "[ ZPĚT ]",
+      "back_button": "[ ZPĚT ]",
+      "press_enter": "STISKNI ENTER PRO POKRAČOVÁNÍ"
+    },
+    "pause": {
+      "title": "PAUZA",
+      "resume": "POKRAČOVAT",
+      "back_to_menu": "ZPĚT DO MENU",
+      "abilities_label": "SCHOPNOSTI:",
+      "upgrades_label": "VYLEPŠENÍ:",
+      "player": "HRÁČ",
+      "destroyed": "ZNIČEN"
+    },
+    "upgrade": {
+      "title": "UPGRADE",
+      "player": "HRÁČ",
+      "player1": "HRÁČ 1",
+      "player2": "HRÁČ 2",
+      "evolution": "★ EVOLUCE",
+      "selected": "✓ VYBRÁNO",
+      "reroll": "REROLL (TAB/Y)",
+      "confirm": "POTVRDIT"
+    },
+    "game_over": {
+      "title": "GAME OVER",
+      "time": "Čas:",
+      "level": "Level:",
+      "score": "Skóre:",
+      "enter_nick": "Zadej nick (3 písmena):",
+      "save": "[ ULOŽIT ]",
+      "saved_as": "✓ Uloženo jako",
+      "continue": "[ POKRAČOVAT ]"
+    }
+  },
+  "ui": {
+    "hud": {
+      "last_life": "POSLEDNÍ ŽIVOT!",
+      "level_short": "Lv.",
+      "reviving": "OŽIVOVÁNÍ",
+      "give_life": "Darovat život",
+      "coop_2p": "2P CO-OP"
+    },
+    "feedback": {
+      "title": "Zpětná vazba",
+      "desc": "Děkuji za hraní! Budu moc rád za každou zprávu, nápad na vylepšení nebo nahlášení chyby.",
+      "name_label": "Jméno:",
+      "name_placeholder": "",
+      "email_label": "E-mail:",
+      "email_placeholder": "",
+      "msg_label": "Zpráva:",
+      "msg_placeholder": "Co máte na srdci?",
+      "cancel": "Zrušit",
+      "submit": "Odeslat",
+      "sending": "Odesílám...",
+      "success": "Děkujeme za vaši zprávu!",
+      "error": "Chyba při odesílání: ",
+      "error_generic": "Chyba při odesílání. Zkuste to prosím později.",
+      "error_conn": "Chyba připojení. Zkuste to prosím později."
+    },
+    "leaderboard": {
+      "singleplayer": "◀  SINGLEPLAYER  ▶",
+      "multiplayer": "◀  MULTIPLAYER  ▶",
+      "no_records": "Zatím žádné záznamy",
+      "back": "[ ZPĚT ]"
+    },
+    "controls": {
+      "root": "{move} menu | {confirm} potvrdit",
+      "selection": "{move} menu | {lr} barva | {confirm} potvrdit",
+      "upgrade": "{lr} výběr | {confirm} potvrdit",
+      "gameover_nick": "{move} písmeno | {confirm} další/uložit",
+      "gameover_done": "{confirm} pokračovat",
+      "leaderboard": "{confirm} pokračovat"
+    }
+  },
+  "phases": {
+    "warmup": "Rozcvička",
+    "early": "Začátek",
+    "mid": "Střed",
+    "hard": "Těžké",
+    "intense": "Intenzivní",
+    "chaos": "Chaos"
+  },
+  "messages": {
+    "intro": "Brainstorm Games presents",
+    "all_ships_lost": "VŠECHNY LODĚ ZTRACENY",
+    "everyone_destroyed": "VŠICHNI ZNIČENI",
+    "destroyed": "ZNIČEN",
+    "victory": "VÍTĚZSTVÍ!"
+  },
+  "upgrades": {
+    "damage": { "name": "Poškození", "bonus": "Průrazné náboje" },
+    "fire_rate": { "name": "Kadence", "bonus": "Overcharge — každá 5. střela 3× dmg" },
+    "cooldown": { "name": "Cooldown", "bonus": "Ozvěna — 20% šance na 2× aktivaci" },
+    "speed": { "name": "Rychlost", "bonus": "Ohnivá stopa za lodí" },
+    "luck": { "name": "Štěstí", "bonus": "Magnetický výbuch při sběru rare krystalů" },
+    "heal": { "name": "Doplnění života" }
+  },
+  "abilities": {
+    "A3": {
+      "name": "Energy Shield",
+      "r1": "Odrazí 1 ránu, malý dmg při nárazu",
+      "r2": "4s + odráží dmg",
+      "r3": "5s + shockwave při zničení",
+      "evo_name": "Kinetic Shield",
+      "evo_desc": "Kinetický štít — náraz ničí asteroidy"
+    },
+    "A6": {
+      "name": "Magnet Ring",
+      "r1": "Přitahuje krystaly",
+      "r2": "Větší dosah, rychlejší",
+      "r3": "Crystal Surge — sběr krystalu = +fire rate",
+      "evo_name": "Gravity Well",
+      "evo_desc": "Gravity Well — zpomaluje asteroidy"
+    },
+    "A5": {
+      "name": "Drones",
+      "r1": "+1 dron",
+      "r2": "+2 droni",
+      "r3": "+3 droni, rychlejší střelba",
+      "evo_name": "Drone Swarm",
+      "evo_desc": "Drone Swarm — droni střílí lasery"
+    },
+    "A2": {
+      "name": "Laser Beam",
+      "r1": "Burst paprsek (dmg 5)",
+      "r2": "Silnější burst (dmg 10)",
+      "r3": "Ultimátní burst (dmg 20)",
+      "evo_name": "Rapid Beam",
+      "evo_desc": "Rapid Beam — CD snížen na 3s"
+    },
+    "A7": {
+      "name": "Rocket Swarm",
+      "r1": "2 naváděné rakety",
+      "r2": "4 naváděné rakety",
+      "r3": "6 naváděných raket",
+      "evo_name": "Cluster Demolition",
+      "evo_desc": "Cluster Demolition — rakety se rozprsknou"
+    },
+    "A1": {
+      "name": "Nova Burst",
+      "r1": "12 proj. spirála, pushback",
+      "r2": "14 proj. +dmg",
+      "r3": "16 proj. průchozí, ničí střední",
+      "evo_name": "Chain Reaction",
+      "evo_desc": "Chain Reaction — zničené asteroidy explodují"
+    },
+    "A8": {
+      "name": "Black Hole",
+      "r1": "Singularita 4s (1 díra)",
+      "r2": "Větší pull, 5s (2 díry)",
+      "r3": "Event Horizon — ničí malé (3 díry)",
+      "evo_name": "Void Collapse",
+      "evo_desc": "Void Collapse — exploze při zániku"
+    },
+    "A9": {
+      "name": "Twin Blaster",
+      "r1": "Double shot",
+      "r2": "Double shot + piercing",
+      "r3": "Trojitá střela + spread",
+      "evo_name": "Explosive Payload",
+      "evo_desc": "Explosive Payload — náboje vybuchují"
+    }
+  }
+}
